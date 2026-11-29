@@ -1,5 +1,6 @@
 import type { ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 export interface ApiErrorResponse {
 	success: false;
@@ -7,12 +8,48 @@ export interface ApiErrorResponse {
 		message: string;
 		status: number;
 		code?: string;
+		details?: Record<string, unknown>;
 		stack?: string;
 	};
 }
 
+export class ApiDomainError extends HTTPException {
+	readonly code?: string;
+	readonly details?: Record<string, unknown>;
+
+	constructor(
+		status: ContentfulStatusCode,
+		options: {
+			message: string;
+			code?: string;
+			details?: Record<string, unknown>;
+			cause?: unknown;
+		},
+	) {
+		super(status, { message: options.message, cause: options.cause });
+		this.name = "ApiDomainError";
+		this.code = options.code;
+		this.details = options.details;
+	}
+}
+
 export const errorHandler: ErrorHandler = (err, c) => {
 	console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
+
+	if (err instanceof ApiDomainError) {
+		return c.json<ApiErrorResponse>(
+			{
+				success: false,
+				error: {
+					message: err.message,
+					status: err.status,
+					...(err.code ? { code: err.code } : {}),
+					...(err.details ? { details: err.details } : {}),
+				},
+			},
+			err.status,
+		);
+	}
 
 	if (err instanceof HTTPException) {
 		return c.json<ApiErrorResponse>(

@@ -8,6 +8,7 @@ import { timingMiddleware } from "./middleware/timing";
 import { authGuardRoute } from "./routes/auth-guard";
 import { cartRoute } from "./routes/cart";
 import { catalogRoute } from "./routes/catalog";
+import { checkoutRoute } from "./routes/checkout";
 import { healthRoute } from "./routes/health";
 import { inventoryRoute } from "./routes/inventory";
 import { mediaRoute } from "./routes/media";
@@ -26,7 +27,12 @@ app.use(
 		origin: (origin) => origin || "*",
 		credentials: true,
 		allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-		allowHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+		allowHeaders: [
+			"Content-Type",
+			"Authorization",
+			"X-Requested-With",
+			"Idempotency-Key",
+		],
 	}),
 );
 
@@ -43,6 +49,7 @@ const routes = app
 	.route("/cart", cartRoute)
 	.route("/shipping", shippingRoute)
 	.route("/vouchers", voucherRoute)
+	.route("/checkout", checkoutRoute)
 	.route("/", catalogRoute)
 	.route("/admin/inventory", inventoryRoute);
 
