@@ -28,13 +28,16 @@ import type { ShippingQuoteRequest } from "@/shared/schemas/shipping";
 import { computeAvailableStock } from "@/shared/utils/stock";
 import {
 	aggregateCheckoutItems,
+	buildSnapPaymentRequest,
 	defaultGenerateOrderNumber,
 	mapOrderItemRow,
 	mapPaymentRow,
 	mapShipmentRow,
+	persistSnapPayment,
 } from "../lib/checkout-helpers";
 import { isUniqueConstraintViolation } from "../lib/pg-errors";
 import { ApiDomainError } from "../middleware/error-handler";
+import { midtransService } from "./midtrans.service";
 import { shippingService } from "./shipping.service";
 import { voucherService } from "./voucher.service";
 
@@ -50,7 +53,8 @@ export function createCheckoutService(
 		deps.resolveShippingQuote ??
 		((quoteInput: ShippingQuoteRequest) =>
 			shippingService.getShippingQuote(quoteInput));
-	const paymentGateway = deps.paymentGateway ?? null;
+	const paymentGateway =
+		deps.paymentGateway === undefined ? midtransService : deps.paymentGateway;
 	const now = deps.now ?? (() => new Date());
 	const generateOrderNumber =
 		deps.generateOrderNumber ?? defaultGenerateOrderNumber;
@@ -281,62 +285,25 @@ export function createCheckoutService(
 			return order;
 		}
 
-		const snapResult = await paymentGateway.createSnapTransaction({
+		const snapResult = await paymentGateway.createSnapTransaction(
+			buildSnapPaymentRequest({
+				order,
+				items: order.items,
+				actor,
+				attempt: 1,
+				reservedUntil: reservedUntilDate,
+			}),
+		);
+
+		const { payment } = await persistSnapPayment(database, {
 			orderId: order.id,
-			orderNumber: order.orderNumber,
-			attempt: 1,
-			grandTotalIdr: order.grandTotalIdr,
-			subtotalIdr: order.subtotalIdr,
-			discountIdr: order.discountIdr,
-			shippingCostIdr: order.shippingCostIdr,
-			items: order.items.map((item) => ({
-				variantId: item.variantId,
-				sku: item.skuSnapshot,
-				name: item.productNameSnapshot,
-				unitPriceIdr: item.unitPriceIdr,
-				quantity: item.quantity,
-			})),
-			customer: {
-				name: actor.name?.trim() || order.shippingAddressSnapshot.recipientName,
-				email: order.customerEmailSnapshot,
-				phone:
-					actor.phone?.trim() || order.shippingAddressSnapshot.recipientPhone,
-				shippingAddress: order.shippingAddressSnapshot,
-			},
-			reservedUntil: reservedUntilDate,
+			grossAmountIdr: order.grandTotalIdr,
+			snapResult,
 		});
-
-		const [insertedPayment] = await database
-			.insert(payments)
-			.values({
-				orderId: order.id,
-				midtransOrderId: snapResult.midtransOrderId,
-				snapToken: snapResult.snapToken,
-				snapRedirectUrl: snapResult.snapRedirectUrl,
-				grossAmountIdr: order.grandTotalIdr,
-				midtransStatus: "initiated",
-				expiresAt: snapResult.expiresAt,
-				rawResponse: snapResult.rawResponse ?? null,
-			})
-			.onConflictDoNothing({ target: payments.midtransOrderId })
-			.returning();
-
-		if (insertedPayment) {
-			return {
-				...order,
-				payment: mapPaymentRow(insertedPayment),
-			};
-		}
-
-		const [existingPayment] = await database
-			.select()
-			.from(payments)
-			.where(eq(payments.midtransOrderId, snapResult.midtransOrderId))
-			.limit(1);
 
 		return {
 			...order,
-			payment: existingPayment ? mapPaymentRow(existingPayment) : null,
+			payment,
 		};
 	}
 

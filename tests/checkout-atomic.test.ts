@@ -743,6 +743,7 @@ test("TASK-304 DoD: 100 concurrent checkouts for last 1 SKU produce exactly 1 su
 
 		const service = createCheckoutService({
 			resolveShippingQuote: createStubShippingQuoteResolver(17543, 30_000),
+			paymentGateway: null,
 		});
 
 		const testApp = new Hono<AuthEnv>();
@@ -926,6 +927,7 @@ test("TASK-304 DoD: concurrent checkouts with reverse-ordered multi-SKU items co
 
 		const service = createCheckoutService({
 			resolveShippingQuote: createStubShippingQuoteResolver(17543, 20_000),
+			paymentGateway: null,
 		});
 
 		const testApp = new Hono<AuthEnv>();

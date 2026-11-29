@@ -6,10 +6,13 @@ import type {
 	CheckoutResponse,
 	InsufficientStockVariant,
 } from "@/shared/schemas/checkout";
+import type { RetryPaymentResponse } from "@/shared/schemas/payment";
 
 export const checkoutKeys = {
 	all: ["checkout"] as const,
 	submit: () => [...checkoutKeys.all, "submit"] as const,
+	retryPayment: (orderId: string) =>
+		[...checkoutKeys.all, "retry-payment", orderId] as const,
 };
 
 export class CheckoutApiError extends Error {
@@ -38,6 +41,39 @@ export interface SubmitCheckoutVariables {
 	idempotencyKey: string;
 }
 
+async function parseCheckoutApiError(
+	res: { status: number; json(): Promise<unknown> },
+	fallbackMessage: string,
+): Promise<CheckoutApiError> {
+	const body = (await res.json().catch(() => null)) as {
+		message?: string;
+		error?:
+			| string
+			| {
+					message?: string;
+					code?: string;
+					details?: {
+						insufficientVariants?: InsufficientStockVariant[];
+					};
+			  };
+	} | null;
+
+	const nestedError =
+		typeof body?.error === "object" && body.error !== null
+			? body.error
+			: undefined;
+	const message =
+		body?.message ||
+		nestedError?.message ||
+		(typeof body?.error === "string" ? body.error : undefined) ||
+		fallbackMessage;
+
+	return new CheckoutApiError(message, res.status, {
+		code: nestedError?.code,
+		insufficientVariants: nestedError?.details?.insufficientVariants,
+	});
+}
+
 export async function submitCheckoutApi({
 	input,
 	idempotencyKey,
@@ -50,33 +86,10 @@ export async function submitCheckoutApi({
 	});
 
 	if (!res.ok) {
-		const body = (await res.json().catch(() => null)) as {
-			message?: string;
-			error?:
-				| string
-				| {
-						message?: string;
-						code?: string;
-						details?: {
-							insufficientVariants?: InsufficientStockVariant[];
-						};
-				  };
-		} | null;
-
-		const nestedError =
-			typeof body?.error === "object" && body.error !== null
-				? body.error
-				: undefined;
-		const message =
-			body?.message ||
-			nestedError?.message ||
-			(typeof body?.error === "string" ? body.error : undefined) ||
-			`Checkout gagal diproses (HTTP ${res.status}).`;
-
-		throw new CheckoutApiError(message, res.status, {
-			code: nestedError?.code,
-			insufficientVariants: nestedError?.details?.insufficientVariants,
-		});
+		throw await parseCheckoutApiError(
+			res,
+			`Checkout gagal diproses (HTTP ${res.status}).`,
+		);
 	}
 
 	return (await res.json()) as CheckoutResponse;
@@ -92,5 +105,28 @@ export function useCheckoutMutation() {
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: cartKeys.all });
 		},
+	});
+}
+
+export async function retryOrderPaymentApi(
+	orderId: string,
+): Promise<RetryPaymentResponse> {
+	const res = await api.orders[":id"]["retry-payment"].$post({
+		param: { id: orderId },
+	});
+
+	if (!res.ok) {
+		throw await parseCheckoutApiError(
+			res,
+			`Gagal membuat ulang token pembayaran (HTTP ${res.status}).`,
+		);
+	}
+
+	return (await res.json()) as RetryPaymentResponse;
+}
+
+export function useRetryPaymentMutation() {
+	return useMutation({
+		mutationFn: (orderId: string) => retryOrderPaymentApi(orderId),
 	});
 }

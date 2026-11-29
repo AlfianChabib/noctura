@@ -1,6 +1,13 @@
-import type { payments, shipments } from "@/db/schema/logistics";
-import type { orderItems } from "@/db/schema/orders";
+import { eq } from "drizzle-orm";
+import type { Database } from "@/db";
+import { payments, type shipments } from "@/db/schema/logistics";
+import type { orderItems, orders } from "@/db/schema/orders";
 import { ApiDomainError } from "@/server/middleware/error-handler";
+import type {
+	CheckoutActor,
+	SnapPaymentRequest,
+	SnapPaymentResult,
+} from "@/server/types/checkout";
 import type {
 	CheckoutOrderItemResponse,
 	CheckoutPaymentResponse,
@@ -118,5 +125,100 @@ export function mapPaymentRow(
 		grossAmountIdr: row.grossAmountIdr,
 		midtransStatus: row.midtransStatus,
 		expiresAt: row.expiresAt.toISOString(),
+	};
+}
+
+export function buildSnapPaymentRequest(params: {
+	order: Pick<
+		typeof orders.$inferSelect,
+		| "id"
+		| "orderNumber"
+		| "grandTotalIdr"
+		| "subtotalIdr"
+		| "discountIdr"
+		| "shippingCostIdr"
+		| "customerEmailSnapshot"
+		| "shippingAddressSnapshot"
+	>;
+	items: ReadonlyArray<{
+		variantId: string;
+		skuSnapshot: string;
+		productNameSnapshot: string;
+		unitPriceIdr: number;
+		quantity: number;
+	}>;
+	actor: Pick<CheckoutActor, "name" | "phone">;
+	attempt: number;
+	reservedUntil: Date;
+}): SnapPaymentRequest {
+	const { order, items, actor, attempt, reservedUntil } = params;
+	const address = order.shippingAddressSnapshot;
+
+	return {
+		orderId: order.id,
+		orderNumber: order.orderNumber,
+		attempt,
+		grandTotalIdr: order.grandTotalIdr,
+		subtotalIdr: order.subtotalIdr,
+		discountIdr: order.discountIdr,
+		shippingCostIdr: order.shippingCostIdr,
+		items: items.map((item) => ({
+			variantId: item.variantId,
+			sku: item.skuSnapshot,
+			name: item.productNameSnapshot,
+			unitPriceIdr: item.unitPriceIdr,
+			quantity: item.quantity,
+		})),
+		customer: {
+			name: actor.name?.trim() || address.recipientName,
+			email: order.customerEmailSnapshot,
+			phone: actor.phone?.trim() || address.recipientPhone,
+			shippingAddress: address,
+		},
+		reservedUntil,
+	};
+}
+
+export async function persistSnapPayment(
+	database: Database,
+	params: {
+		orderId: string;
+		grossAmountIdr: number;
+		snapResult: SnapPaymentResult;
+	},
+): Promise<{ payment: CheckoutPaymentResponse | null; inserted: boolean }> {
+	const { orderId, grossAmountIdr, snapResult } = params;
+
+	const [insertedPayment] = await database
+		.insert(payments)
+		.values({
+			orderId,
+			midtransOrderId: snapResult.midtransOrderId,
+			snapToken: snapResult.snapToken,
+			snapRedirectUrl: snapResult.snapRedirectUrl,
+			grossAmountIdr,
+			midtransStatus: "initiated",
+			expiresAt: snapResult.expiresAt,
+			rawResponse: snapResult.rawResponse ?? null,
+		})
+		.onConflictDoNothing({ target: payments.midtransOrderId })
+		.returning();
+
+	if (insertedPayment) {
+		return {
+			payment: mapPaymentRow(insertedPayment),
+			inserted: true,
+		};
+	}
+
+	const [existingPayment] = await database
+		.select()
+		.from(payments)
+		.where(eq(payments.midtransOrderId, snapResult.midtransOrderId))
+		.limit(1);
+
+	return {
+		payment: existingPayment ? mapPaymentRow(existingPayment) : null,
+		inserted: false,
 	};
 }

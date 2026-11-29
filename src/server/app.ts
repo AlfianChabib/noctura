@@ -12,6 +12,7 @@ import { checkoutRoute } from "./routes/checkout";
 import { healthRoute } from "./routes/health";
 import { inventoryRoute } from "./routes/inventory";
 import { mediaRoute } from "./routes/media";
+import { paymentsRoute } from "./routes/payments";
 import { shippingRoute } from "./routes/shipping";
 import { voucherRoute } from "./routes/vouchers";
 import { wishlistRoute } from "./routes/wishlist";
@@ -50,6 +51,7 @@ const routes = app
 	.route("/shipping", shippingRoute)
 	.route("/vouchers", voucherRoute)
 	.route("/checkout", checkoutRoute)
+	.route("/", paymentsRoute)
 	.route("/", catalogRoute)
 	.route("/admin/inventory", inventoryRoute);
 
