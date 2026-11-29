@@ -11,6 +11,7 @@ import { catalogRoute } from "./routes/catalog";
 import { healthRoute } from "./routes/health";
 import { inventoryRoute } from "./routes/inventory";
 import { mediaRoute } from "./routes/media";
+import { shippingRoute } from "./routes/shipping";
 import { wishlistRoute } from "./routes/wishlist";
 
 export const app = new Hono().basePath("/api");
@@ -39,6 +40,7 @@ const routes = app
 	.route("/media", mediaRoute)
 	.route("/wishlist", wishlistRoute)
 	.route("/cart", cartRoute)
+	.route("/shipping", shippingRoute)
 	.route("/", catalogRoute)
 	.route("/admin/inventory", inventoryRoute);
 
