@@ -1,0 +1,32 @@
+import { Hono, type MiddlewareHandler } from "hono";
+import { voucherValidateInputSchema } from "@/shared/schemas/voucher";
+import { type AuthEnv, requireRole } from "../middleware/auth";
+import { zodValidator } from "../middleware/validate";
+import {
+	type VoucherService,
+	voucherService,
+} from "../services/voucher.service";
+
+export interface VoucherRouteOptions {
+	service?: VoucherService;
+	authMiddleware?: MiddlewareHandler<AuthEnv>;
+}
+
+export function createVoucherRoute({
+	service = voucherService,
+	authMiddleware = requireRole(["customer"]),
+}: VoucherRouteOptions = {}) {
+	return new Hono<AuthEnv>().post(
+		"/validate",
+		authMiddleware,
+		zodValidator("json", voucherValidateInputSchema),
+		async (c) => {
+			const user = c.get("user");
+			const payload = c.req.valid("json");
+			const result = await service.validateVoucher(payload, user.id);
+			return c.json(result, 200);
+		},
+	);
+}
+
+export const voucherRoute = createVoucherRoute();
