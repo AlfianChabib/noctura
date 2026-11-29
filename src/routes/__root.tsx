@@ -12,6 +12,7 @@ import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { AuthPromptModal } from "@/components/auth/auth-prompt-modal";
 import { Toaster } from "@/components/ui/toaster";
 import { useGuestCartHydration } from "@/hooks/use-cart-count";
+import { useSyncCart } from "@/hooks/use-sync-cart";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
 
@@ -164,6 +165,7 @@ function RootNotFoundComponent() {
 
 function RootDocument({ children }: { children: React.ReactNode }) {
 	useGuestCartHydration();
+	useSyncCart();
 
 	return (
 		<html lang="en">

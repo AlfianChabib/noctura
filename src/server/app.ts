@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { timingMiddleware } from "./middleware/timing";
 import { authGuardRoute } from "./routes/auth-guard";
+import { cartRoute } from "./routes/cart";
 import { catalogRoute } from "./routes/catalog";
 import { healthRoute } from "./routes/health";
 import { inventoryRoute } from "./routes/inventory";
@@ -37,6 +38,7 @@ const routes = app
 	.route("/auth-guard", authGuardRoute)
 	.route("/media", mediaRoute)
 	.route("/wishlist", wishlistRoute)
+	.route("/cart", cartRoute)
 	.route("/", catalogRoute)
 	.route("/admin/inventory", inventoryRoute);
 

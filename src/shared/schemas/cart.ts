@@ -3,10 +3,6 @@ import { z } from "zod";
 export const MAX_GUEST_CART_ITEMS = 50;
 export const MAX_CART_ITEM_QUANTITY = 99;
 
-/**
- * Strict schema for persisted guest cart items.
- * Deliberately excludes price fields so pricing cannot be tampered in localStorage.
- */
 export const guestCartItemSchema = z.strictObject({
 	variantId: z.uuid({ error: "Variant ID must be a valid UUID." }),
 	quantity: z
@@ -32,9 +28,6 @@ export const guestCartStateSchema = z.strictObject({
 
 export type GuestCartState = z.infer<typeof guestCartStateSchema>;
 
-/**
- * Validates the full Zustand `persist` StorageValue envelope stored in localStorage.
- */
 export const guestCartStorageSchema = z.strictObject({
 	state: guestCartStateSchema,
 	version: z.number().int().nonnegative().optional(),
@@ -42,9 +35,6 @@ export const guestCartStorageSchema = z.strictObject({
 
 export type GuestCartStorageValue = z.infer<typeof guestCartStorageSchema>;
 
-/**
- * Query schema for resolving authoritative variant pricing and stock from the database.
- */
 export const resolveCartVariantsQuerySchema = z.object({
 	ids: z
 		.union([z.string(), z.array(z.string())])
@@ -69,3 +59,64 @@ export const resolveCartVariantsQuerySchema = z.object({
 export type ResolveCartVariantsQuery = z.infer<
 	typeof resolveCartVariantsQuerySchema
 >;
+
+export const cartMergeItemSchema = z.object({
+	variantId: z.string().uuid({ error: "Variant ID must be a valid UUID." }),
+	quantity: z
+		.number()
+		.int({ error: "Quantity must be a whole integer." })
+		.positive({ error: "Quantity must be a positive integer." }),
+});
+
+export type CartMergeItem = z.infer<typeof cartMergeItemSchema>;
+
+export const cartMergeInputSchema = z.object({
+	items: z.array(cartMergeItemSchema).max(MAX_GUEST_CART_ITEMS),
+});
+
+export type CartMergeInput = z.infer<typeof cartMergeInputSchema>;
+
+export interface CartMergeAdjustment {
+	variantId: string;
+	requestedQuantity: number;
+	assignedQuantity: number;
+	availableStock: number;
+	message: string;
+}
+
+export interface UserCartItemDetail {
+	id: string;
+	variantId: string;
+	quantity: number;
+	productId: string;
+	productName: string;
+	productSlug: string;
+	parentSku: string;
+	sku: string;
+	colorName: string;
+	colorHex: string;
+	sizeLabel: string;
+	priceIdr: number;
+	compareAtPriceIdr: number | null;
+	stockQuantity: number;
+	reservedQuantity: number;
+	availableStock: number;
+	imageUrl: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface UserCartResponse {
+	cartId: string;
+	userId: string;
+	items: UserCartItemDetail[];
+	totalItems: number;
+	subtotalIdr: number;
+}
+
+export interface CartMergeResponse {
+	cartId: string;
+	mergedCount: number;
+	adjustments: CartMergeAdjustment[];
+	cart: UserCartResponse;
+}
