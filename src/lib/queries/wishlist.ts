@@ -11,12 +11,12 @@ import {
 	getApiErrorMessage,
 	getIsomorphicApi,
 } from "@/lib/queries/isomorphic-api";
-import type { ProductListItem } from "@/server/services/catalog.service";
+import type { ProductListItem } from "@/shared/types/catalog";
 import type {
 	WishlistItem,
 	WishlistListResponse,
 	WishlistToggleResponse,
-} from "@/server/services/wishlist.service";
+} from "@/shared/types/wishlist";
 import { authModalActions } from "@/store/auth-modal.store";
 import { toastActions } from "@/store/toast.store";
 

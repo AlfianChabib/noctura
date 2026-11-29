@@ -3,12 +3,12 @@ import {
 	getApiErrorMessage,
 	getIsomorphicApi,
 } from "@/lib/queries/isomorphic-api";
+import type { CatalogFilter } from "@/shared/schemas/catalog";
 import type {
 	CartResolvedVariant,
 	CatalogFacetsResponse,
 	ProductListResponse,
-} from "@/server/services/catalog.service";
-import type { CatalogFilter } from "@/shared/schemas/catalog";
+} from "@/shared/types/catalog";
 
 export const storefrontCatalogKeys = {
 	all: ["storefront", "catalog"] as const,

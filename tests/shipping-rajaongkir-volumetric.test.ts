@@ -11,13 +11,13 @@ import { DEFAULT_DESTINATION_DEBOUNCE_MS } from "@/hooks/use-destination-search"
 import { api } from "@/lib/api-client";
 import { destinationSearchQueryOptions } from "@/lib/queries/shipping";
 import { type AppType, app } from "@/server/app";
-import { errorHandler } from "@/server/middleware/error-handler";
-import { createShippingRoute } from "@/server/routes/shipping";
 import {
 	buildShippingRateCacheKey,
 	createInMemoryDestinationCache,
-	createShippingService,
-} from "@/server/services/shipping.service";
+} from "@/server/lib/shipping-helpers";
+import { errorHandler } from "@/server/middleware/error-handler";
+import { createShippingRoute } from "@/server/routes/shipping";
+import { createShippingService } from "@/server/services/shipping.service";
 import {
 	destinationSearchQuerySchema,
 	type ShippingQuoteResponse,

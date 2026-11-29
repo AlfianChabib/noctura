@@ -1,8 +1,9 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import { productMedia, products, productVariants } from "@/db/schema/catalog";
 import { cartItems, carts } from "@/db/schema/orders";
+import type { CartService, CartServiceDeps } from "@/server/types/cart";
 import type {
 	CartMergeAdjustment,
 	CartMergeInput,
@@ -10,26 +11,11 @@ import type {
 	UserCartItemDetail,
 	UserCartResponse,
 } from "@/shared/schemas/cart";
-
-export interface CartServiceDeps {
-	db?: Database;
-}
-
-export interface CartService {
-	getOrCreateUserCart(userId: string): Promise<string>;
-	getUserCart(userId: string): Promise<UserCartResponse>;
-	mergeGuestCart(
-		userId: string,
-		input: CartMergeInput,
-	): Promise<CartMergeResponse>;
-	updateCartItemQuantity(
-		userId: string,
-		variantId: string,
-		quantity: number,
-	): Promise<UserCartResponse>;
-	removeCartItem(userId: string, variantId: string): Promise<UserCartResponse>;
-	clearUserCart(userId: string): Promise<UserCartResponse>;
-}
+import {
+	buildProductMediaLookup,
+	resolveVariantMediaUrl,
+} from "@/shared/utils/catalog-aggregation";
+import { computeAvailableStock } from "@/shared/utils/stock";
 
 export function createCartService(deps: CartServiceDeps = {}): CartService {
 	const database = deps.db ?? db;
@@ -126,29 +112,21 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 			.where(inArray(productMedia.productId, productIds))
 			.orderBy(productMedia.sortOrder);
 
-		const mediaMap = new Map<string, string>();
-		for (const media of mediaRows) {
-			const colorKey = `${media.productId}:${media.colorName?.toLowerCase() ?? ""}`;
-			if (!mediaMap.has(colorKey)) {
-				mediaMap.set(colorKey, media.url);
-			}
-			const productKey = media.productId;
-			if (!mediaMap.has(productKey)) {
-				mediaMap.set(productKey, media.url);
-			}
-		}
+		const mediaMap = buildProductMediaLookup(mediaRows);
 
 		let totalItems = 0;
 		let subtotalIdr = 0;
 
 		const items: UserCartItemDetail[] = rows.map((row) => {
-			const availableStock = Math.max(
-				0,
-				row.stockQuantity - row.reservedQuantity,
+			const availableStock = computeAvailableStock(
+				row.stockQuantity,
+				row.reservedQuantity,
 			);
-			const colorKey = `${row.productId}:${row.colorName.toLowerCase()}`;
-			const imageUrl =
-				mediaMap.get(colorKey) ?? mediaMap.get(row.productId) ?? null;
+			const imageUrl = resolveVariantMediaUrl(
+				mediaMap,
+				row.productId,
+				row.colorName,
+			);
 
 			totalItems += row.quantity;
 			subtotalIdr += row.quantity * row.priceIdr;
@@ -183,6 +161,39 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 			totalItems,
 			subtotalIdr,
 		};
+	}
+
+	async function upsertCartItemQuantity(
+		cartId: string,
+		variantId: string,
+		quantity: number,
+		existingItemId?: string,
+	): Promise<void> {
+		if (existingItemId) {
+			await database
+				.update(cartItems)
+				.set({
+					quantity,
+					updatedAt: new Date(),
+				})
+				.where(eq(cartItems.id, existingItemId));
+			return;
+		}
+
+		await database
+			.insert(cartItems)
+			.values({
+				cartId,
+				variantId,
+				quantity,
+			})
+			.onConflictDoUpdate({
+				target: [cartItems.cartId, cartItems.variantId],
+				set: {
+					quantity,
+					updatedAt: new Date(),
+				},
+			});
 	}
 
 	return {
@@ -267,9 +278,9 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 					continue;
 				}
 
-				const availableStock = Math.max(
-					0,
-					variant.stockQuantity - variant.reservedQuantity,
+				const availableStock = computeAvailableStock(
+					variant.stockQuantity,
+					variant.reservedQuantity,
 				);
 
 				if (availableStock <= 0) {
@@ -289,65 +300,26 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 				}
 
 				if (requestedTotal > availableStock) {
-					const assignedQty = availableStock;
 					adjustments.push({
 						variantId,
 						requestedQuantity: requestedTotal,
-						assignedQuantity: assignedQty,
+						assignedQuantity: availableStock,
 						availableStock,
 						message: `Kuantitas disesuaikan dengan sisa stok riil (${availableStock} pcs).`,
 					});
-
-					if (existingItem) {
-						await database
-							.update(cartItems)
-							.set({
-								quantity: assignedQty,
-								updatedAt: new Date(),
-							})
-							.where(eq(cartItems.id, existingItem.id));
-					} else {
-						await database
-							.insert(cartItems)
-							.values({
-								cartId,
-								variantId,
-								quantity: assignedQty,
-							})
-							.onConflictDoUpdate({
-								target: [cartItems.cartId, cartItems.variantId],
-								set: {
-									quantity: assignedQty,
-									updatedAt: new Date(),
-								},
-							});
-					}
+					await upsertCartItemQuantity(
+						cartId,
+						variantId,
+						availableStock,
+						existingItem?.id,
+					);
 				} else {
-					const assignedQty = requestedTotal;
-					if (existingItem) {
-						await database
-							.update(cartItems)
-							.set({
-								quantity: assignedQty,
-								updatedAt: new Date(),
-							})
-							.where(eq(cartItems.id, existingItem.id));
-					} else {
-						await database
-							.insert(cartItems)
-							.values({
-								cartId,
-								variantId,
-								quantity: assignedQty,
-							})
-							.onConflictDoUpdate({
-								target: [cartItems.cartId, cartItems.variantId],
-								set: {
-									quantity: assignedQty,
-									updatedAt: new Date(),
-								},
-							});
-					}
+					await upsertCartItemQuantity(
+						cartId,
+						variantId,
+						requestedTotal,
+						existingItem?.id,
+					);
 				}
 			}
 
@@ -403,9 +375,9 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 				});
 			}
 
-			const availableStock = Math.max(
-				0,
-				variant.stockQuantity - variant.reservedQuantity,
+			const availableStock = computeAvailableStock(
+				variant.stockQuantity,
+				variant.reservedQuantity,
 			);
 			if (availableStock <= 0) {
 				await database
@@ -422,21 +394,7 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 			}
 
 			const targetQty = Math.min(quantity, availableStock);
-
-			await database
-				.insert(cartItems)
-				.values({
-					cartId,
-					variantId,
-					quantity: targetQty,
-				})
-				.onConflictDoUpdate({
-					target: [cartItems.cartId, cartItems.variantId],
-					set: {
-						quantity: targetQty,
-						updatedAt: new Date(),
-					},
-				});
+			await upsertCartItemQuantity(cartId, variantId, targetQty);
 
 			return fetchUserCart(userId, cartId);
 		},

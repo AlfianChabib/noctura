@@ -1,52 +1,20 @@
 import { and, desc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import { categories, products, productVariants } from "@/db/schema/catalog";
 import { wishlists } from "@/db/schema/orders";
+import type { WishlistServiceDeps } from "@/server/types/wishlist";
 import type { WishlistToggleInput } from "@/shared/schemas/wishlist";
-import {
-	aggregateVariantsAndMedia,
-	fetchProductEnrichment,
-	type ProductListItem,
-} from "./catalog.service";
-
-export interface WishlistServiceDeps {
-	db?: Database;
-}
-
-export interface WishlistVariantOption {
-	id: string;
-	sku: string;
-	colorName: string;
-	colorHex: string;
-	sizeLabel: string;
-	priceIdr: number;
-	compareAtPriceIdr: number | null;
-	availableQuantity: number;
-}
-
-export interface WishlistItem {
-	id: string;
-	productId: string;
-	variantId: string | null;
-	createdAt: string;
-	product: ProductListItem;
-	variants: WishlistVariantOption[];
-	selectedVariant: WishlistVariantOption | null;
-}
-
-export interface WishlistListResponse {
-	items: WishlistItem[];
-}
-
-export interface WishlistToggleResponse {
-	action: "added" | "removed";
-	wishlisted: boolean;
-	productId: string;
-	variantId: string | null;
-	id: string | null;
-	createdAt: string | null;
-}
+import type { ProductListItem } from "@/shared/types/catalog";
+import type {
+	WishlistItem,
+	WishlistListResponse,
+	WishlistToggleResponse,
+	WishlistVariantOption,
+} from "@/shared/types/wishlist";
+import { aggregateVariantsAndMedia } from "@/shared/utils/catalog-aggregation";
+import { computeAvailableStock } from "@/shared/utils/stock";
+import { fetchProductEnrichment } from "../lib/catalog-helpers";
 
 export function createWishlistService(deps: WishlistServiceDeps = {}) {
 	const database = deps.db ?? db;
@@ -106,9 +74,9 @@ export function createWishlistService(deps: WishlistServiceDeps = {}) {
 						sizeLabel: variant.sizeLabel,
 						priceIdr: variant.priceIdr,
 						compareAtPriceIdr: variant.compareAtPriceIdr,
-						availableQuantity: Math.max(
-							0,
-							variant.stockQuantity - variant.reservedQuantity,
+						availableQuantity: computeAvailableStock(
+							variant.stockQuantity,
+							variant.reservedQuantity,
 						),
 					}),
 				);

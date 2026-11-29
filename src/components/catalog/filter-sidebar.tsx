@@ -25,11 +25,11 @@ import {
 	type StorefrontProductsSearchState,
 } from "@/lib/params/catalog-products";
 import { cn } from "@/lib/utils";
-import type { CatalogFacetsResponse } from "@/server/services/catalog.service";
 import {
 	GENDER_AUDIENCES,
 	type GenderAudience,
 } from "@/shared/schemas/catalog";
+import type { CatalogFacetsResponse } from "@/shared/types/catalog";
 
 const DEFAULT_FALLBACK_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
 const PRICE_STEP_IDR = 50_000;

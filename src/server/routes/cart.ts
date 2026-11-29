@@ -3,7 +3,8 @@ import { z } from "zod";
 import { cartMergeInputSchema } from "@/shared/schemas/cart";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import { type CartService, cartService } from "../services/cart.service";
+import { cartService } from "../services/cart.service";
+import type { CartService } from "../types/cart";
 
 export interface CartRouteOptions {
 	service?: CartService;

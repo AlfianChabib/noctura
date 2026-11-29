@@ -1,11 +1,6 @@
-export interface PaginationMeta {
-	page: number;
-	limit: number;
-	total: number;
-	totalPages: number;
-	hasNextPage: boolean;
-	hasPrevPage: boolean;
-}
+import type { PaginationMeta } from "@/shared/types/pagination";
+
+export type { PaginationMeta };
 
 /**
  * Escapes PostgreSQL LIKE/ILIKE wildcard characters (`%`, `_`, `\`)

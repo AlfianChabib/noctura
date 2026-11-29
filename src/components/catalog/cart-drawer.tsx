@@ -22,7 +22,7 @@ import { formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
 import { COS_EASE } from "@/lib/motion";
 import { cartVariantsQueryOptions } from "@/lib/queries/storefront-catalog";
-import type { CartResolvedVariant } from "@/server/services/catalog.service";
+import type { CartResolvedVariant } from "@/shared/types/catalog";
 import { guestCartActions } from "@/store/guest-cart.store";
 import { uiActions, useUiStore } from "@/store/ui.store";
 

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import { userAddresses } from "@/db/schema/auth";
 import { products, productVariants, stockMovements } from "@/db/schema/catalog";
 import { payments, shipments } from "@/db/schema/logistics";
@@ -12,251 +12,34 @@ import {
 	type ShippingAddressSnapshot,
 } from "@/db/schema/orders";
 import type {
+	AggregatedCheckoutItems,
+	AuthoritativeShippingQuote,
+	CheckoutActor,
+	CheckoutService,
+	CheckoutServiceDeps,
+} from "@/server/types/checkout";
+import type {
 	CheckoutInput,
-	CheckoutOrderItemResponse,
 	CheckoutOrderResponse,
-	CheckoutPaymentResponse,
 	CheckoutResponse,
-	CheckoutShipmentResponse,
 	InsufficientStockVariant,
 } from "@/shared/schemas/checkout";
+import type { ShippingQuoteRequest } from "@/shared/schemas/shipping";
+import { computeAvailableStock } from "@/shared/utils/stock";
 import {
-	MAX_QUOTE_ITEM_QUANTITY,
-	MAX_QUOTE_ITEMS,
-	type ShippingQuoteRequest,
-	type ShippingQuoteResponse,
-} from "@/shared/schemas/shipping";
+	aggregateCheckoutItems,
+	defaultGenerateOrderNumber,
+	mapOrderItemRow,
+	mapPaymentRow,
+	mapShipmentRow,
+} from "../lib/checkout-helpers";
+import { isUniqueConstraintViolation } from "../lib/pg-errors";
 import { ApiDomainError } from "../middleware/error-handler";
 import { shippingService } from "./shipping.service";
-import { type VoucherService, voucherService } from "./voucher.service";
+import { voucherService } from "./voucher.service";
 
 export const DEFAULT_RESERVATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const FLASH_SALE_RESERVATION_TTL_MS = 15 * 60 * 1000;
-
-export interface CheckoutActor {
-	id: string;
-	email: string;
-	name?: string | null;
-	phone?: string | null;
-}
-
-export interface SnapPaymentRequest {
-	orderId: string;
-	orderNumber: string;
-	attempt: number;
-	grandTotalIdr: number;
-	subtotalIdr: number;
-	discountIdr: number;
-	shippingCostIdr: number;
-	items: Array<{
-		variantId: string;
-		sku: string;
-		name: string;
-		unitPriceIdr: number;
-		quantity: number;
-	}>;
-	customer: {
-		name: string;
-		email: string;
-		phone: string;
-		shippingAddress: ShippingAddressSnapshot;
-	};
-	reservedUntil: Date;
-}
-
-export interface SnapPaymentResult {
-	midtransOrderId: string;
-	snapToken: string;
-	snapRedirectUrl: string;
-	expiresAt: Date;
-	rawResponse?: unknown;
-}
-
-export interface SnapPaymentGateway {
-	createSnapTransaction(input: SnapPaymentRequest): Promise<SnapPaymentResult>;
-}
-
-export type ShippingQuoteResolver = (
-	input: ShippingQuoteRequest,
-) => Promise<ShippingQuoteResponse>;
-
-export interface CheckoutServiceDeps {
-	db?: Database;
-	voucherService?: Pick<VoucherService, "reserveVoucherForOrder">;
-	resolveShippingQuote?: ShippingQuoteResolver;
-	paymentGateway?: SnapPaymentGateway | null;
-	now?: () => Date;
-	generateOrderNumber?: (referenceTime: Date) => string;
-}
-
-export interface CheckoutService {
-	createCheckout(
-		actor: CheckoutActor,
-		input: CheckoutInput,
-		idempotencyKey: string,
-	): Promise<CheckoutResponse>;
-}
-
-interface AggregatedCheckoutItems {
-	items: Array<{ variantId: string; quantity: number }>;
-	quantityByVariantId: Map<string, number>;
-	sortedVariantIds: string[];
-	sourcedFromCart: boolean;
-	cartId: string | null;
-}
-
-interface AuthoritativeShippingQuote {
-	originSubdistrictId: number;
-	destinationSubdistrictId: number;
-	courierCode: string;
-	courierService: string;
-	etd: string | null;
-	actualWeightGrams: number;
-	volumetricWeightGrams: number;
-	chargeableWeightGrams: number;
-	shippingCostIdr: number;
-}
-
-function defaultGenerateOrderNumber(referenceTime: Date): string {
-	const yy = String(referenceTime.getUTCFullYear()).slice(-2);
-	const mm = String(referenceTime.getUTCMonth() + 1).padStart(2, "0");
-	const dd = String(referenceTime.getUTCDate()).padStart(2, "0");
-	const randomSuffix = crypto
-		.randomUUID()
-		.replace(/-/g, "")
-		.slice(0, 8)
-		.toUpperCase();
-	return `INV-${yy}${mm}${dd}-${randomSuffix}`;
-}
-
-function isUniqueConstraintViolation(
-	error: unknown,
-	constraintName: string,
-): boolean {
-	let current: unknown = error;
-	for (
-		let depth = 0;
-		depth < 4 && current && typeof current === "object";
-		depth++
-	) {
-		const record = current as {
-			code?: unknown;
-			constraint?: unknown;
-			message?: unknown;
-			detail?: unknown;
-			cause?: unknown;
-		};
-		if (record.code === "23505") {
-			if (record.constraint === constraintName) {
-				return true;
-			}
-			const combinedText = `${String(record.message ?? "")} ${String(record.detail ?? "")}`;
-			if (combinedText.includes(constraintName)) {
-				return true;
-			}
-		}
-		current = record.cause;
-	}
-	return false;
-}
-
-function aggregateItems(
-	rawItems: ReadonlyArray<{ variantId: string; quantity: number }>,
-): {
-	items: Array<{ variantId: string; quantity: number }>;
-	quantityByVariantId: Map<string, number>;
-	sortedVariantIds: string[];
-} {
-	const quantityByVariantId = new Map<string, number>();
-	for (const item of rawItems) {
-		const nextQty =
-			(quantityByVariantId.get(item.variantId) ?? 0) + item.quantity;
-		if (nextQty > MAX_QUOTE_ITEM_QUANTITY) {
-			throw new ApiDomainError(400, {
-				code: "MAX_ITEM_QUANTITY_EXCEEDED",
-				message: `Kuantitas varian melebihi batas maksimal ${MAX_QUOTE_ITEM_QUANTITY} pcs per pesanan.`,
-			});
-		}
-		quantityByVariantId.set(item.variantId, nextQty);
-	}
-
-	if (quantityByVariantId.size === 0) {
-		throw new ApiDomainError(400, {
-			code: "EMPTY_CART",
-			message: "Keranjang belanja Anda kosong.",
-		});
-	}
-
-	if (quantityByVariantId.size > MAX_QUOTE_ITEMS) {
-		throw new ApiDomainError(400, {
-			code: "MAX_ITEMS_EXCEEDED",
-			message: `Maksimal ${MAX_QUOTE_ITEMS} varian berbeda dalam satu checkout.`,
-		});
-	}
-
-	const sortedVariantIds = Array.from(quantityByVariantId.keys()).sort();
-	const items = sortedVariantIds.map((variantId) => ({
-		variantId,
-		quantity: quantityByVariantId.get(variantId) ?? 1,
-	}));
-
-	return {
-		items,
-		quantityByVariantId,
-		sortedVariantIds,
-	};
-}
-
-function mapOrderItemRow(
-	row: typeof orderItems.$inferSelect,
-): CheckoutOrderItemResponse {
-	return {
-		id: row.id,
-		variantId: row.variantId,
-		skuSnapshot: row.skuSnapshot,
-		productNameSnapshot: row.productNameSnapshot,
-		colorSnapshot: row.colorSnapshot,
-		sizeSnapshot: row.sizeSnapshot,
-		unitPriceIdr: row.unitPriceIdr,
-		quantity: row.quantity,
-		subtotalIdr: row.subtotalIdr,
-		weightGramsSnapshot: row.weightGramsSnapshot,
-		dimensionsCmSnapshot: row.dimensionsCmSnapshot,
-	};
-}
-
-function mapShipmentRow(
-	row: typeof shipments.$inferSelect,
-): CheckoutShipmentResponse {
-	return {
-		id: row.id,
-		direction: row.direction,
-		shipmentStatus: row.shipmentStatus,
-		originSubdistrictId: row.originSubdistrictId,
-		destinationSubdistrictId: row.destinationSubdistrictId,
-		courierCode: row.courierCode,
-		courierService: row.courierService,
-		etd: row.etd,
-		actualWeightGrams: row.actualWeightGrams,
-		volumetricWeightGrams: row.volumetricWeightGrams,
-		chargeableWeightGrams: row.chargeableWeightGrams,
-		shippingCostIdr: row.shippingCostIdr,
-	};
-}
-
-function mapPaymentRow(
-	row: typeof payments.$inferSelect,
-): CheckoutPaymentResponse {
-	return {
-		id: row.id,
-		midtransOrderId: row.midtransOrderId,
-		snapToken: row.snapToken,
-		snapRedirectUrl: row.snapRedirectUrl,
-		grossAmountIdr: row.grossAmountIdr,
-		midtransStatus: row.midtransStatus,
-		expiresAt: row.expiresAt.toISOString(),
-	};
-}
 
 export function createCheckoutService(
 	deps: CheckoutServiceDeps = {},
@@ -345,7 +128,7 @@ export function createCheckoutService(
 		input: CheckoutInput,
 	): Promise<AggregatedCheckoutItems> {
 		if (input.items && input.items.length > 0) {
-			const aggregated = aggregateItems(input.items);
+			const aggregated = aggregateCheckoutItems(input.items);
 			return {
 				...aggregated,
 				sourcedFromCart: false,
@@ -374,7 +157,7 @@ export function createCheckoutService(
 			.from(cartItems)
 			.where(eq(cartItems.cartId, cart.id));
 
-		const aggregated = aggregateItems(rows);
+		const aggregated = aggregateCheckoutItems(rows);
 		return {
 			...aggregated,
 			sourcedFromCart: true,
@@ -675,9 +458,9 @@ export function createCheckoutService(
 							continue;
 						}
 
-						const availableQuantity = Math.max(
-							0,
-							variant.stockQuantity - variant.reservedQuantity,
+						const availableQuantity = computeAvailableStock(
+							variant.stockQuantity,
+							variant.reservedQuantity,
 						);
 
 						if (availableQuantity < requestedQuantity) {

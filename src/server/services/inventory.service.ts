@@ -1,24 +1,19 @@
 import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import { users } from "@/db/schema/auth";
 import { products, productVariants, stockMovements } from "@/db/schema/catalog";
-import type { Role } from "@/lib/auth-access";
+import type {
+	InventoryActor,
+	InventoryServiceDeps,
+} from "@/server/types/inventory";
 import type {
 	InventoryFilter,
 	StockAdjustmentInput,
 	StockMovementFilter,
 } from "@/shared/schemas/inventory";
+import { computeAvailableStock } from "@/shared/utils/stock";
 import { buildPaginationMeta, escapeLikePattern } from "../lib/query-utils";
-
-export interface InventoryActor {
-	id: string;
-	role: Role;
-}
-
-export interface InventoryServiceDeps {
-	db?: Database;
-}
 
 const LOW_STOCK_THRESHOLD = 5;
 
@@ -160,9 +155,9 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 			return {
 				items: rows.map((row) => ({
 					...row,
-					availableQuantity: Math.max(
-						0,
-						row.stockQuantity - row.reservedQuantity,
+					availableQuantity: computeAvailableStock(
+						row.stockQuantity,
+						row.reservedQuantity,
 					),
 					updatedAt: row.updatedAt.toISOString(),
 				})),

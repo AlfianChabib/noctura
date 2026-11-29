@@ -1,44 +1,22 @@
 import { and, eq, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import { orders, vouchers } from "@/db/schema/orders";
 import { formatIdr } from "@/lib/format";
+import type { DatabaseTransaction } from "@/server/types/common";
+import type {
+	ReserveVoucherInput,
+	VoucherExecutor,
+	VoucherRecord,
+	VoucherService,
+	VoucherServiceDeps,
+} from "@/server/types/voucher";
 import {
 	calculateVoucherDiscount,
 	type VoucherOrderSnapshot,
 	type VoucherValidateInput,
 	type VoucherValidateResponse,
 } from "@/shared/schemas/voucher";
-
-export type DatabaseTransaction = Parameters<
-	Parameters<Database["transaction"]>[0]
->[0];
-
-type VoucherExecutor = Database | DatabaseTransaction;
-type VoucherRecord = typeof vouchers.$inferSelect;
-
-export interface VoucherServiceDeps {
-	db?: Database;
-	now?: () => Date;
-}
-
-export interface ReserveVoucherInput {
-	code: string;
-	userId: string;
-	subtotalIdr: number;
-	shippingCostIdr: number;
-}
-
-export interface VoucherService {
-	validateVoucher(
-		input: VoucherValidateInput,
-		userId: string,
-	): Promise<VoucherValidateResponse>;
-	reserveVoucherForOrder(
-		tx: DatabaseTransaction,
-		input: ReserveVoucherInput,
-	): Promise<VoucherOrderSnapshot>;
-}
 
 function normalizeVoucherCode(code: string): string {
 	return code.trim().toUpperCase();

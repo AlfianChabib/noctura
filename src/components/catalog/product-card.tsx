@@ -8,7 +8,7 @@ import {
 	buildFashionLqipUrl,
 	buildFashionSrcSet,
 } from "@/lib/imagekit";
-import type { ProductListItem } from "@/server/services/catalog.service";
+import type { ProductListItem } from "@/shared/types/catalog";
 
 export interface CatalogProductCardProps {
 	item: ProductListItem;

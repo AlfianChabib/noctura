@@ -2,10 +2,8 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { voucherValidateInputSchema } from "@/shared/schemas/voucher";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import {
-	type VoucherService,
-	voucherService,
-} from "../services/voucher.service";
+import { voucherService } from "../services/voucher.service";
+import type { VoucherService } from "../types/voucher";
 
 export interface VoucherRouteOptions {
 	service?: VoucherService;

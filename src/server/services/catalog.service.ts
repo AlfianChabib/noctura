@@ -4,18 +4,13 @@ import {
 	count,
 	desc,
 	eq,
-	exists,
-	gte,
-	ilike,
 	inArray,
-	lte,
 	ne,
-	or,
 	type SQL,
 	sql,
 } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import {
 	categories,
 	collections,
@@ -26,714 +21,37 @@ import {
 	sizeGuides,
 	stockMovements,
 } from "@/db/schema/catalog";
-import { orderItems, orders } from "@/db/schema/orders";
-import type { Role } from "@/lib/auth-access";
+import type { CatalogActor, CatalogServiceDeps } from "@/server/types/catalog";
 import type {
 	AdminCatalogFilter,
-	AdminProductSortOption,
 	CatalogFilter,
-	CatalogSortOption,
-	GenderAudience,
 	ProductAdminUpdateInput,
 	ProductInput,
 	ProductStatus,
 } from "@/shared/schemas/catalog";
+import type {
+	AdminProductListItem,
+	AdminProductListResponse,
+	CartResolvedVariant,
+	CatalogFacetsResponse,
+	ProductListItem,
+	ProductListResponse,
+} from "@/shared/types/catalog";
+import { aggregateVariantsAndMedia } from "@/shared/utils/catalog-aggregation";
+import { computeAvailableStock } from "@/shared/utils/stock";
 import {
-	buildPaginationMeta,
-	escapeLikePattern,
-	type PaginationMeta,
-} from "../lib/query-utils";
-
-export interface CatalogActor {
-	id: string;
-	role: Role;
-}
-
-export interface CatalogServiceDeps {
-	db?: Database;
-}
-
-export interface ProductColorSummary {
-	colorName: string;
-	colorHex: string;
-	inStock: boolean;
-	primaryImageUrl: string | null;
-	hoverImageUrl: string | null;
-}
-
-export interface ProductPriceRange {
-	minPriceIdr: number;
-	maxPriceIdr: number;
-	compareAtMinPriceIdr: number | null;
-}
-
-export interface ProductImageSummary {
-	id: string;
-	url: string;
-	altText: string;
-	colorName: string | null;
-	mediaType: "image" | "video";
-	isPrimary: boolean;
-	sortOrder: number;
-}
-
-export interface ProductListItem {
-	id: string;
-	slug: string;
-	parentSku: string;
-	name: string;
-	brand: string;
-	genderAudience: "men" | "women" | "unisex" | "kids";
-	fitType: string | null;
-	basePriceIdr: number;
-	publishedAt: string | null;
-	category: {
-		id: string;
-		name: string;
-		slug: string;
-	};
-	priceRange: ProductPriceRange;
-	colors: ProductColorSummary[];
-	sizes: string[];
-	totalAvailableStock: number;
-	inStock: boolean;
-	primaryImage: ProductImageSummary | null;
-	hoverImage: ProductImageSummary | null;
-}
-
-export interface ProductListResponse {
-	items: ProductListItem[];
-	pagination: PaginationMeta;
-}
-
-export interface CartResolvedVariant {
-	id: string;
-	productId: string;
-	productSlug: string;
-	productName: string;
-	brand: string;
-	sku: string;
-	colorName: string;
-	colorHex: string;
-	sizeLabel: string;
-	priceIdr: number;
-	compareAtPriceIdr: number | null;
-	availableQuantity: number;
-	weightGrams: number;
-	imageUrl: string | null;
-	imageAlt: string;
-}
-
-export interface CatalogColorFacet {
-	colorName: string;
-	colorHex: string;
-	productCount: number;
-}
-
-export interface CatalogSizeFacet {
-	sizeLabel: string;
-	sizeSortOrder: number;
-	productCount: number;
-}
-
-export interface CatalogCategoryFacet {
-	id: string;
-	parentId: string | null;
-	name: string;
-	slug: string;
-	sortOrder: number;
-	productCount: number;
-}
-
-export interface CatalogCollectionFacet {
-	id: string;
-	name: string;
-	slug: string;
-	subtitle: string | null;
-	productCount: number;
-}
-
-export interface CatalogGenderFacet {
-	genderAudience: GenderAudience;
-	productCount: number;
-}
-
-export interface CatalogFacetsResponse {
-	sizes: CatalogSizeFacet[];
-	colors: CatalogColorFacet[];
-	priceRange: {
-		minPriceIdr: number;
-		maxPriceIdr: number;
-	};
-	categories: CatalogCategoryFacet[];
-	collections: CatalogCollectionFacet[];
-	genderAudiences: CatalogGenderFacet[];
-	totalPublishedProducts: number;
-}
-
-export interface AdminProductListItem {
-	id: string;
-	slug: string;
-	parentSku: string;
-	name: string;
-	brand: string;
-	genderAudience: "men" | "women" | "unisex" | "kids";
-	fitType: string | null;
-	basePriceIdr: number;
-	status: ProductStatus;
-	publishedAt: string | null;
-	createdAt: string;
-	updatedAt: string;
-	category: {
-		id: string;
-		name: string;
-		slug: string;
-	};
-	priceRange: ProductPriceRange;
-	variantCount: number;
-	totalAvailableStock: number;
-	inStock: boolean;
-	primaryImage: ProductImageSummary | null;
-}
-
-export interface AdminProductListResponse {
-	items: AdminProductListItem[];
-	pagination: PaginationMeta;
-}
-
-export type VariantAggregationRow = {
-	colorName: string;
-	colorHex: string;
-	sizeLabel: string;
-	sizeSortOrder: number;
-	priceIdr: number;
-	compareAtPriceIdr: number | null;
-	stockQuantity: number;
-	reservedQuantity: number;
-};
-
-export type EnrichedVariantRow = VariantAggregationRow & {
-	id: string;
-	sku: string;
-};
-
-export type MediaAggregationRow = {
-	id: string;
-	colorName: string | null;
-	url: string;
-	altText: string;
-	mediaType: "image" | "video";
-	isPrimary: boolean;
-	sortOrder: number;
-};
-
-function getPgErrorDetails(err: unknown): {
-	code?: string;
-	constraint?: string;
-} {
-	if (!err || typeof err !== "object") {
-		return {};
-	}
-	const record = err as {
-		code?: unknown;
-		constraint?: unknown;
-		cause?: unknown;
-	};
-	if (typeof record.code === "string") {
-		return {
-			code: record.code,
-			constraint:
-				typeof record.constraint === "string" ? record.constraint : undefined,
-		};
-	}
-	if (record.cause && typeof record.cause === "object") {
-		const cause = record.cause as { code?: unknown; constraint?: unknown };
-		return {
-			code: typeof cause.code === "string" ? cause.code : undefined,
-			constraint:
-				typeof cause.constraint === "string" ? cause.constraint : undefined,
-		};
-	}
-	return {};
-}
-
-function mapProductWriteError(err: unknown): never {
-	if (err instanceof HTTPException) {
-		throw err;
-	}
-	const { code, constraint } = getPgErrorDetails(err);
-	if (code === "23505") {
-		const uniqueMessages: Record<string, string> = {
-			products_slug_uq: "Slug produk sudah digunakan oleh produk lain.",
-			products_parent_sku_uq: "Parent SKU sudah terdaftar di katalog.",
-			product_variants_sku_uq:
-				"Salah satu SKU varian sudah terdaftar di katalog.",
-		};
-		throw new HTTPException(409, {
-			message:
-				(constraint && uniqueMessages[constraint]) ||
-				"Data produk atau varian duplikat terdeteksi.",
-		});
-	}
-	throw err;
-}
-
-/**
- * Aggregates variant price ranges, color swatches, ordered sizes,
- * and available stock in O(N) for both PLP listings and PDP details.
- */
-export function aggregateVariantsAndMedia(
-	basePriceIdr: number,
-	variants: readonly VariantAggregationRow[],
-	media: readonly MediaAggregationRow[],
-) {
-	let minPriceIdr = variants[0]?.priceIdr ?? basePriceIdr;
-	let maxPriceIdr = variants[0]?.priceIdr ?? basePriceIdr;
-	let compareAtMinPriceIdr: number | null = null;
-	let totalAvailableStock = 0;
-
-	const colorMap = new Map<
-		string,
-		{ colorName: string; colorHex: string; inStock: boolean }
-	>();
-	const sizeMap = new Map<string, number>();
-
-	for (const variant of variants) {
-		if (variant.priceIdr < minPriceIdr) minPriceIdr = variant.priceIdr;
-		if (variant.priceIdr > maxPriceIdr) maxPriceIdr = variant.priceIdr;
-
-		if (
-			variant.compareAtPriceIdr != null &&
-			variant.compareAtPriceIdr > variant.priceIdr &&
-			(compareAtMinPriceIdr === null ||
-				variant.compareAtPriceIdr < compareAtMinPriceIdr)
-		) {
-			compareAtMinPriceIdr = variant.compareAtPriceIdr;
-		}
-
-		const available = Math.max(
-			0,
-			variant.stockQuantity - variant.reservedQuantity,
-		);
-		totalAvailableStock += available;
-
-		const colorKey = variant.colorName.toLowerCase();
-		const existingColor = colorMap.get(colorKey);
-		if (!existingColor) {
-			colorMap.set(colorKey, {
-				colorName: variant.colorName,
-				colorHex: variant.colorHex,
-				inStock: available > 0,
-			});
-		} else if (available > 0) {
-			existingColor.inStock = true;
-		}
-
-		if (!sizeMap.has(variant.sizeLabel)) {
-			sizeMap.set(variant.sizeLabel, variant.sizeSortOrder);
-		}
-	}
-
-	const imageMedia = media.filter((m) => m.mediaType === "image");
-	const mediaPool = imageMedia.length > 0 ? imageMedia : media;
-
-	const primaryImage = mediaPool[0] ?? null;
-	const hoverImage =
-		mediaPool.find(
-			(m) =>
-				m.id !== primaryImage?.id &&
-				m.colorName &&
-				primaryImage?.colorName &&
-				m.colorName.toLowerCase() === primaryImage.colorName.toLowerCase(),
-		) ??
-		mediaPool.find((m) => m.id !== primaryImage?.id) ??
-		null;
-
-	const colors: ProductColorSummary[] = Array.from(colorMap.values()).map(
-		(color) => {
-			const colorMedia = mediaPool.filter(
-				(m) => m.colorName?.toLowerCase() === color.colorName.toLowerCase(),
-			);
-			const colorPrimary = colorMedia[0] ?? primaryImage;
-			const colorHover =
-				colorMedia[1] ??
-				(hoverImage && hoverImage.id !== colorPrimary?.id ? hoverImage : null);
-
-			return {
-				colorName: color.colorName,
-				colorHex: color.colorHex,
-				inStock: color.inStock,
-				primaryImageUrl: colorPrimary?.url ?? null,
-				hoverImageUrl: colorHover?.url ?? null,
-			};
-		},
-	);
-
-	const sizes = Array.from(sizeMap.entries())
-		.sort((a, b) => a[1] - b[1])
-		.map(([label]) => label);
-
-	return {
-		priceRange: {
-			minPriceIdr,
-			maxPriceIdr,
-			compareAtMinPriceIdr,
-		},
-		colors,
-		sizes,
-		totalAvailableStock,
-		inStock: totalAvailableStock > 0,
-		primaryImage,
-		hoverImage,
-	};
-}
-
-const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-async function resolveCategoryIds(
-	database: Database,
-	categorySlugOrId: string,
-	activeOnly = true,
-): Promise<string[] | null> {
-	const matchFilter = UUID_REGEX.test(categorySlugOrId)
-		? eq(categories.id, categorySlugOrId)
-		: eq(categories.slug, categorySlugOrId);
-
-	const [matched] = await database
-		.select({ id: categories.id })
-		.from(categories)
-		.where(
-			activeOnly
-				? and(matchFilter, eq(categories.isActive, true))
-				: matchFilter,
-		)
-		.limit(1);
-
-	if (!matched) {
-		return null;
-	}
-
-	const childRows = await database
-		.select({ id: categories.id })
-		.from(categories)
-		.where(
-			activeOnly
-				? and(
-						eq(categories.parentId, matched.id),
-						eq(categories.isActive, true),
-					)
-				: eq(categories.parentId, matched.id),
-		);
-
-	return [matched.id, ...childRows.map((c) => c.id)];
-}
-
-function buildProductSearchPredicate(
-	database: Database,
-	search: string,
-	activeVariantsOnly = true,
-): SQL | undefined {
-	const pattern = `%${escapeLikePattern(search)}%`;
-	const variantConditions: SQL[] = [
-		eq(productVariants.productId, products.id),
-		ilike(productVariants.sku, pattern),
-	];
-	if (activeVariantsOnly) {
-		variantConditions.push(eq(productVariants.isActive, true));
-	}
-
-	return or(
-		ilike(products.name, pattern),
-		ilike(products.brand, pattern),
-		ilike(products.parentSku, pattern),
-		ilike(products.description, pattern),
-		exists(
-			database
-				.select({ one: sql`1` })
-				.from(productVariants)
-				.where(and(...variantConditions)),
-		),
-	);
-}
-
-function buildProductWhereClause(
-	database: Database,
-	filter: CatalogFilter,
-	categoryIds?: string[],
-): SQL | undefined {
-	const conditions: SQL[] = [eq(products.status, "published")];
-
-	if (categoryIds) {
-		conditions.push(inArray(products.categoryId, categoryIds));
-	}
-
-	if (filter.collection) {
-		conditions.push(
-			exists(
-				database
-					.select({ one: sql`1` })
-					.from(productCollections)
-					.innerJoin(
-						collections,
-						eq(collections.id, productCollections.collectionId),
-					)
-					.where(
-						and(
-							eq(productCollections.productId, products.id),
-							eq(collections.slug, filter.collection),
-							eq(collections.isActive, true),
-						),
-					),
-			),
-		);
-	}
-
-	if (filter.genderAudience) {
-		conditions.push(eq(products.genderAudience, filter.genderAudience));
-	}
-
-	if (filter.search) {
-		const searchPredicate = buildProductSearchPredicate(
-			database,
-			filter.search,
-			true,
-		);
-		if (searchPredicate) {
-			conditions.push(searchPredicate);
-		}
-	}
-
-	const variantConditions: SQL[] = [
-		eq(productVariants.productId, products.id),
-		eq(productVariants.isActive, true),
-	];
-
-	if (filter.size && filter.size.length > 0) {
-		variantConditions.push(
-			inArray(
-				sql`lower(${productVariants.sizeLabel})`,
-				filter.size.map((s) => s.toLowerCase()),
-			),
-		);
-	}
-
-	if (filter.color && filter.color.length > 0) {
-		variantConditions.push(
-			inArray(
-				sql`lower(${productVariants.colorName})`,
-				filter.color.map((c) => c.toLowerCase()),
-			),
-		);
-	}
-
-	if (filter.minPrice !== undefined) {
-		variantConditions.push(gte(productVariants.priceIdr, filter.minPrice));
-	}
-
-	if (filter.maxPrice !== undefined) {
-		variantConditions.push(lte(productVariants.priceIdr, filter.maxPrice));
-	}
-
-	if (filter.inStock === true) {
-		variantConditions.push(
-			sql`(${productVariants.stockQuantity} - ${productVariants.reservedQuantity}) > 0`,
-		);
-	}
-
-	// Enforce unified variant predicate so combined variant filters match the same SKU
-	if (variantConditions.length > 2) {
-		conditions.push(
-			exists(
-				database
-					.select({ one: sql`1` })
-					.from(productVariants)
-					.where(and(...variantConditions)),
-			),
-		);
-	}
-
-	return and(...conditions);
-}
-
-const minVariantPriceSql = sql<number>`COALESCE(
-	(
-		SELECT MIN(${productVariants.priceIdr})
-		FROM ${productVariants}
-		WHERE ${productVariants.productId} = ${products.id}
-		AND ${productVariants.isActive} = true
-	),
-	${products.basePriceIdr}
-)`;
-
-function resolveProductOrderBy(sort: CatalogSortOption): SQL[] {
-	const popularityScoreSql = sql<number>`COALESCE(
-		(
-			SELECT SUM(${orderItems.quantity})
-			FROM ${orderItems}
-			INNER JOIN ${orders} ON ${orders.id} = ${orderItems.orderId}
-			INNER JOIN ${productVariants} ON ${productVariants.id} = ${orderItems.variantId}
-			WHERE ${productVariants.productId} = ${products.id}
-			AND ${orders.orderStatus} NOT IN ('cancelled', 'returned')
-		),
-		0
-	)`;
-
-	const publishedRecencySql = sql`COALESCE(${products.publishedAt}, ${products.createdAt})`;
-
-	const sortMap: Record<CatalogSortOption, SQL[]> = {
-		newest: [desc(publishedRecencySql), desc(products.id)],
-		price_asc: [asc(minVariantPriceSql), asc(products.id)],
-		price_desc: [desc(minVariantPriceSql), desc(products.id)],
-		popularity: [
-			desc(popularityScoreSql),
-			desc(publishedRecencySql),
-			desc(products.id),
-		],
-	};
-
-	return sortMap[sort];
-}
-
-function resolveAdminProductOrderBy(sort: AdminProductSortOption): SQL[] {
-	const totalStockSql = sql<number>`COALESCE(
-		(
-			SELECT SUM(GREATEST(0, ${productVariants.stockQuantity} - ${productVariants.reservedQuantity}))
-			FROM ${productVariants}
-			WHERE ${productVariants.productId} = ${products.id}
-			AND ${productVariants.isActive} = true
-		),
-		0
-	)`;
-
-	const sortMap: Record<AdminProductSortOption, SQL[]> = {
-		updated_desc: [desc(products.updatedAt), desc(products.id)],
-		newest: [desc(products.createdAt), desc(products.id)],
-		price_asc: [asc(minVariantPriceSql), asc(products.id)],
-		price_desc: [desc(minVariantPriceSql), desc(products.id)],
-		stock_asc: [asc(totalStockSql), asc(products.id)],
-		stock_desc: [desc(totalStockSql), desc(products.id)],
-	};
-
-	return sortMap[sort];
-}
-
-export async function fetchProductEnrichment(
-	database: Database,
-	productIds: string[],
-) {
-	const [variantRows, mediaRows] = await Promise.all([
-		database
-			.select({
-				id: productVariants.id,
-				sku: productVariants.sku,
-				productId: productVariants.productId,
-				colorName: productVariants.colorName,
-				colorHex: productVariants.colorHex,
-				sizeLabel: productVariants.sizeLabel,
-				sizeSortOrder: productVariants.sizeSortOrder,
-				priceIdr: productVariants.priceIdr,
-				compareAtPriceIdr: productVariants.compareAtPriceIdr,
-				stockQuantity: productVariants.stockQuantity,
-				reservedQuantity: productVariants.reservedQuantity,
-			})
-			.from(productVariants)
-			.where(
-				and(
-					inArray(productVariants.productId, productIds),
-					eq(productVariants.isActive, true),
-				),
-			)
-			.orderBy(
-				asc(productVariants.sizeSortOrder),
-				asc(productVariants.colorName),
-			),
-		database
-			.select({
-				id: productMedia.id,
-				productId: productMedia.productId,
-				colorName: productMedia.colorName,
-				url: productMedia.url,
-				altText: productMedia.altText,
-				mediaType: productMedia.mediaType,
-				isPrimary: productMedia.isPrimary,
-				sortOrder: productMedia.sortOrder,
-			})
-			.from(productMedia)
-			.where(inArray(productMedia.productId, productIds))
-			.orderBy(desc(productMedia.isPrimary), asc(productMedia.sortOrder)),
-	]);
-
-	const variantsByProduct = new Map<string, EnrichedVariantRow[]>();
-	for (const variant of variantRows) {
-		const bucket = variantsByProduct.get(variant.productId);
-		if (bucket) {
-			bucket.push(variant);
-		} else {
-			variantsByProduct.set(variant.productId, [variant]);
-		}
-	}
-
-	const mediaByProduct = new Map<string, MediaAggregationRow[]>();
-	for (const media of mediaRows) {
-		const bucket = mediaByProduct.get(media.productId);
-		if (bucket) {
-			bucket.push(media);
-		} else {
-			mediaByProduct.set(media.productId, [media]);
-		}
-	}
-
-	return { variantsByProduct, mediaByProduct };
-}
-
-type DbTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-
-async function validateProductRelations(
-	tx: DbTransaction,
-	categoryId: string,
-	sizeGuideId: string | null | undefined,
-	collectionIds: readonly string[],
-) {
-	const [category] = await tx
-		.select({ id: categories.id })
-		.from(categories)
-		.where(eq(categories.id, categoryId))
-		.limit(1);
-
-	if (!category) {
-		throw new HTTPException(400, {
-			message: "Kategori produk tidak ditemukan.",
-		});
-	}
-
-	if (sizeGuideId) {
-		const [sizeGuide] = await tx
-			.select({ id: sizeGuides.id })
-			.from(sizeGuides)
-			.where(eq(sizeGuides.id, sizeGuideId))
-			.limit(1);
-
-		if (!sizeGuide) {
-			throw new HTTPException(400, {
-				message: "Panduan ukuran tidak ditemukan.",
-			});
-		}
-	}
-
-	if (collectionIds.length > 0) {
-		const foundCollections = await tx
-			.select({ id: collections.id })
-			.from(collections)
-			.where(inArray(collections.id, [...collectionIds]));
-
-		if (foundCollections.length !== collectionIds.length) {
-			throw new HTTPException(400, {
-				message: "Satu atau lebih koleksi tidak ditemukan.",
-			});
-		}
-	}
-}
+	buildProductSearchPredicate,
+	buildProductWhereClause,
+	fetchProductEnrichment,
+	mapProductWriteError,
+	resolveAdminProductOrderBy,
+	resolveCategoryIds,
+	resolveProductOrderBy,
+	serializeProductMedia,
+	serializeProductVariant,
+	validateProductRelations,
+} from "../lib/catalog-helpers";
+import { buildPaginationMeta } from "../lib/query-utils";
 
 export function createCatalogService(deps: CatalogServiceDeps = {}) {
 	const database = deps.db ?? db;
@@ -889,19 +207,8 @@ export function createCatalogService(deps: CatalogServiceDeps = {}) {
 				collections: product.productCollections
 					.map((pc) => pc.collection)
 					.filter((c): c is NonNullable<typeof c> => Boolean(c?.isActive)),
-				variants: product.variants.map((variant) => ({
-					...variant,
-					availableQuantity: Math.max(
-						0,
-						variant.stockQuantity - variant.reservedQuantity,
-					),
-					createdAt: variant.createdAt.toISOString(),
-					updatedAt: variant.updatedAt.toISOString(),
-				})),
-				media: product.media.map((item) => ({
-					...item,
-					createdAt: item.createdAt.toISOString(),
-				})),
+				variants: product.variants.map(serializeProductVariant),
+				media: product.media.map(serializeProductMedia),
 				priceRange: summary.priceRange,
 				colors: summary.colors,
 				sizes: summary.sizes,
@@ -1018,16 +325,8 @@ export function createCatalogService(deps: CatalogServiceDeps = {}) {
 								: null,
 							createdAt: createdProduct.createdAt.toISOString(),
 							updatedAt: createdProduct.updatedAt.toISOString(),
-							variants: insertedVariants.map((v) => ({
-								...v,
-								availableQuantity: v.stockQuantity - v.reservedQuantity,
-								createdAt: v.createdAt.toISOString(),
-								updatedAt: v.updatedAt.toISOString(),
-							})),
-							media: insertedMedia.map((m) => ({
-								...m,
-								createdAt: m.createdAt.toISOString(),
-							})),
+							variants: insertedVariants.map(serializeProductVariant),
+							media: insertedMedia.map(serializeProductMedia),
 							collectionIds: uniqueCollectionIds,
 						},
 					};
@@ -1208,19 +507,8 @@ export function createCatalogService(deps: CatalogServiceDeps = {}) {
 				category: product.category,
 				sizeGuide: product.sizeGuide,
 				collectionIds: product.productCollections.map((pc) => pc.collectionId),
-				variants: product.variants.map((variant) => ({
-					...variant,
-					availableQuantity: Math.max(
-						0,
-						variant.stockQuantity - variant.reservedQuantity,
-					),
-					createdAt: variant.createdAt.toISOString(),
-					updatedAt: variant.updatedAt.toISOString(),
-				})),
-				media: product.media.map((item) => ({
-					...item,
-					createdAt: item.createdAt.toISOString(),
-				})),
+				variants: product.variants.map(serializeProductVariant),
+				media: product.media.map(serializeProductMedia),
 			};
 		},
 
@@ -1450,16 +738,8 @@ export function createCatalogService(deps: CatalogServiceDeps = {}) {
 								: null,
 							createdAt: updatedProduct.createdAt.toISOString(),
 							updatedAt: updatedProduct.updatedAt.toISOString(),
-							variants: persistedVariants.map((v) => ({
-								...v,
-								availableQuantity: v.stockQuantity - v.reservedQuantity,
-								createdAt: v.createdAt.toISOString(),
-								updatedAt: v.updatedAt.toISOString(),
-							})),
-							media: insertedMedia.map((m) => ({
-								...m,
-								createdAt: m.createdAt.toISOString(),
-							})),
+							variants: persistedVariants.map(serializeProductVariant),
+							media: insertedMedia.map(serializeProductMedia),
 							collectionIds: uniqueCollectionIds,
 						},
 					};
@@ -1849,9 +1129,9 @@ export function createCatalogService(deps: CatalogServiceDeps = {}) {
 					sizeLabel: row.sizeLabel,
 					priceIdr: row.priceIdr,
 					compareAtPriceIdr: row.compareAtPriceIdr,
-					availableQuantity: Math.max(
-						0,
-						row.stockQuantity - row.reservedQuantity,
+					availableQuantity: computeAvailableStock(
+						row.stockQuantity,
+						row.reservedQuantity,
 					),
 					weightGrams: row.weightGrams,
 					imageUrl: primaryImage?.url ?? null,

@@ -20,7 +20,7 @@ import {
 import type {
 	WishlistItem,
 	WishlistVariantOption,
-} from "@/server/services/wishlist.service";
+} from "@/shared/types/wishlist";
 import { guestCartActions } from "@/store/guest-cart.store";
 import { toastActions } from "@/store/toast.store";
 import { uiActions } from "@/store/ui.store";

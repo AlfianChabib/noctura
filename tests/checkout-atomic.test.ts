@@ -30,8 +30,8 @@ import {
 	createCheckoutService,
 	DEFAULT_RESERVATION_TTL_MS,
 	FLASH_SALE_RESERVATION_TTL_MS,
-	type SnapPaymentGateway,
 } from "@/server/services/checkout.service";
+import type { SnapPaymentGateway } from "@/server/types/checkout";
 import {
 	type CheckoutResponse,
 	checkoutHeaderSchema,

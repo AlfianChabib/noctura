@@ -23,8 +23,8 @@ import { type AppType, app } from "@/server/app";
 import type { AuthEnv } from "@/server/middleware/auth";
 import { errorHandler } from "@/server/middleware/error-handler";
 import { createWishlistRoute } from "@/server/routes/wishlist";
-import type { WishlistListResponse } from "@/server/services/wishlist.service";
 import { wishlistToggleInputSchema } from "@/shared/schemas/wishlist";
+import type { WishlistListResponse } from "@/shared/types/wishlist";
 import { authModalActions, useAuthModalStore } from "@/store/auth-modal.store";
 import { toastActions, useToastStore } from "@/store/toast.store";
 

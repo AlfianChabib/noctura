@@ -5,10 +5,8 @@ import {
 } from "@/shared/schemas/checkout";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import {
-	type CheckoutService,
-	checkoutService,
-} from "../services/checkout.service";
+import { checkoutService } from "../services/checkout.service";
+import type { CheckoutService } from "../types/checkout";
 
 export interface CheckoutRouteOptions {
 	service?: CheckoutService;

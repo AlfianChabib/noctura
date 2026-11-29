@@ -5,10 +5,8 @@ import {
 } from "@/shared/schemas/shipping";
 import type { AuthEnv } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import {
-	type ShippingService,
-	shippingService,
-} from "../services/shipping.service";
+import { shippingService } from "../services/shipping.service";
+import type { ShippingService } from "../types/shipping";
 
 export interface ShippingRouteOptions {
 	service?: ShippingService;

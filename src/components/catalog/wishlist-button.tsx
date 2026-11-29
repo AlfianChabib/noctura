@@ -7,7 +7,7 @@ import {
 	useWishlistQuery,
 } from "@/lib/queries/wishlist";
 import { cn } from "@/lib/utils";
-import type { ProductListItem } from "@/server/services/catalog.service";
+import type { ProductListItem } from "@/shared/types/catalog";
 import { authModalActions } from "@/store/auth-modal.store";
 
 export interface WishlistButtonProps {
