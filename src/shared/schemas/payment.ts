@@ -38,3 +38,70 @@ export interface RetryPaymentResponse {
 	attempt: number;
 	payment: CheckoutPaymentResponse;
 }
+
+const midtransVaNumberSchema = z.looseObject({
+	bank: z.string().optional(),
+	va_number: z.string().optional(),
+});
+
+/**
+ * Midtrans asynchronous webhook payload schema.
+ * Uses `z.looseObject` (Zod v4 replacement for `.passthrough()`) so new Midtrans fields never fail validation.
+ */
+export const midtransWebhookPayloadSchema = z.looseObject({
+	order_id: z
+		.string({ error: "order_id wajib disertakan." })
+		.trim()
+		.min(1, "order_id tidak boleh kosong.")
+		.max(50, "order_id maksimal 50 karakter."),
+	status_code: z.union([
+		z.string().trim().min(1, "status_code wajib disertakan."),
+		z.number().int(),
+	]),
+	gross_amount: z.union([
+		z.string().trim().min(1, "gross_amount wajib disertakan."),
+		z.number(),
+	]),
+	signature_key: z
+		.string({ error: "signature_key wajib disertakan." })
+		.trim()
+		.min(1, "signature_key wajib disertakan."),
+	transaction_status: z
+		.string({ error: "transaction_status wajib disertakan." })
+		.trim()
+		.min(1, "transaction_status wajib disertakan.")
+		.max(30),
+	transaction_id: z.string().trim().max(64).optional(),
+	payment_type: z.string().trim().max(40).optional(),
+	fraud_status: z.string().trim().max(20).optional(),
+	settlement_time: z.string().trim().optional(),
+	transaction_time: z.string().trim().optional(),
+	status_message: z.string().optional(),
+	bank: z.string().trim().max(40).optional(),
+	acquirer: z.string().trim().max(40).optional(),
+	va_numbers: z.array(midtransVaNumberSchema).optional(),
+	permata_va_number: z.string().trim().max(50).optional(),
+	bill_key: z.string().trim().max(50).optional(),
+	biller_code: z.string().trim().max(20).optional(),
+	payment_code: z.string().trim().max(50).optional(),
+});
+
+export type MidtransWebhookPayload = z.infer<
+	typeof midtransWebhookPayloadSchema
+>;
+
+export type WebhookHandlingAction =
+	| "settled"
+	| "pending"
+	| "fraud_review"
+	| "cancelled"
+	| "ignored_out_of_order"
+	| "payment_attempt_closed";
+
+export interface MidtransWebhookResponse {
+	status: "ok";
+	idempotentReplay: boolean;
+	action: WebhookHandlingAction;
+	midtransOrderId: string;
+	orderId: string;
+}
