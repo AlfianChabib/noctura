@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, Moon, Search, ShoppingBag, Sun, X } from "lucide-react";
+import { Heart, Menu, Moon, Search, ShoppingBag, Sun, X } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { GuestCartDrawer } from "@/components/catalog/cart-drawer";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sheet";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { COS_EASE } from "@/lib/motion";
+import { useWishlistQuery } from "@/lib/queries/wishlist";
 import { cn } from "@/lib/utils";
 import type { GenderAudience } from "@/shared/schemas/catalog";
 import { uiActions, useUiStore } from "@/store/ui.store";
@@ -49,6 +50,7 @@ export function StorefrontShell({
 	const mobileNavOpen = useUiStore((s) => s.isMobileMenuOpen);
 	const liveBagCount = useCartCount();
 	const resolvedBagCount = bagCount ?? liveBagCount;
+	const { isAuthenticated, count: wishlistCount } = useWishlistQuery();
 	const [isDark, setIsDark] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -153,6 +155,31 @@ export function StorefrontShell({
 							)}
 						</button>
 
+						<Link
+							to="/wishlist"
+							aria-label={
+								isAuthenticated && wishlistCount > 0
+									? `Open wishlist, ${wishlistCount} saved ${wishlistCount === 1 ? "item" : "items"}`
+									: "Open wishlist"
+							}
+							data-testid="header-wishlist-link"
+							className="relative inline-flex h-10 w-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+						>
+							<Heart
+								className={cn(
+									"h-4 w-4 stroke-[1.5]",
+									isAuthenticated &&
+										wishlistCount > 0 &&
+										"fill-rose-600 text-rose-600 dark:fill-rose-500 dark:text-rose-500",
+								)}
+							/>
+							{isAuthenticated && wishlistCount > 0 && (
+								<span className="absolute -right-0.5 top-1 flex h-4 min-w-4 items-center justify-center bg-foreground px-1 font-mono text-[9px] tabular-nums text-background">
+									{wishlistCount}
+								</span>
+							)}
+						</Link>
+
 						<button
 							type="button"
 							onClick={() => uiActions.openCartDrawer()}
@@ -237,6 +264,18 @@ export function StorefrontShell({
 										</Link>
 									))}
 									<Link
+										to="/wishlist"
+										onClick={() => uiActions.closeMobileMenu()}
+										className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground"
+									>
+										<span>
+											Wishlist
+											{isAuthenticated && wishlistCount > 0
+												? ` (${wishlistCount})`
+												: ""}
+										</span>
+									</Link>
+									<Link
 										to="/auth/login"
 										onClick={() => uiActions.closeMobileMenu()}
 										className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground"
@@ -310,6 +349,14 @@ export function StorefrontShell({
 										className="hover:text-foreground hover:underline underline-offset-4"
 									>
 										Sign In / Register
+									</Link>
+								</li>
+								<li>
+									<Link
+										to="/wishlist"
+										className="hover:text-foreground hover:underline underline-offset-4"
+									>
+										Wishlist
 									</Link>
 								</li>
 								<li>

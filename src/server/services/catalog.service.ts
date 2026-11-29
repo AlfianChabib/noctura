@@ -201,7 +201,7 @@ export interface AdminProductListResponse {
 	pagination: PaginationMeta;
 }
 
-type VariantAggregationRow = {
+export type VariantAggregationRow = {
 	colorName: string;
 	colorHex: string;
 	sizeLabel: string;
@@ -212,7 +212,12 @@ type VariantAggregationRow = {
 	reservedQuantity: number;
 };
 
-type MediaAggregationRow = {
+export type EnrichedVariantRow = VariantAggregationRow & {
+	id: string;
+	sku: string;
+};
+
+export type MediaAggregationRow = {
 	id: string;
 	colorName: string | null;
 	url: string;
@@ -277,7 +282,7 @@ function mapProductWriteError(err: unknown): never {
  * Aggregates variant price ranges, color swatches, ordered sizes,
  * and available stock in O(N) for both PLP listings and PDP details.
  */
-function aggregateVariantsAndMedia(
+export function aggregateVariantsAndMedia(
 	basePriceIdr: number,
 	variants: readonly VariantAggregationRow[],
 	media: readonly MediaAggregationRow[],
@@ -613,13 +618,15 @@ function resolveAdminProductOrderBy(sort: AdminProductSortOption): SQL[] {
 	return sortMap[sort];
 }
 
-async function fetchProductEnrichment(
+export async function fetchProductEnrichment(
 	database: Database,
 	productIds: string[],
 ) {
 	const [variantRows, mediaRows] = await Promise.all([
 		database
 			.select({
+				id: productVariants.id,
+				sku: productVariants.sku,
 				productId: productVariants.productId,
 				colorName: productVariants.colorName,
 				colorHex: productVariants.colorHex,
@@ -657,7 +664,7 @@ async function fetchProductEnrichment(
 			.orderBy(desc(productMedia.isPrimary), asc(productMedia.sortOrder)),
 	]);
 
-	const variantsByProduct = new Map<string, VariantAggregationRow[]>();
+	const variantsByProduct = new Map<string, EnrichedVariantRow[]>();
 	for (const variant of variantRows) {
 		const bucket = variantsByProduct.get(variant.productId);
 		if (bucket) {

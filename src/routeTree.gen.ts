@@ -16,6 +16,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TestRouteImport } from './routes/test'
 import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as ProductsIndexRouteImport } from './routes/products/index'
@@ -57,6 +58,11 @@ const UnauthorizedRoute = UnauthorizedRouteImport.update({
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/test': typeof TestRoute
   '/unauthorized': typeof UnauthorizedRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/wishlist': typeof AuthenticatedWishlistRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -128,6 +135,7 @@ export interface FileRoutesByTo {
   '/test': typeof TestRoute
   '/unauthorized': typeof UnauthorizedRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/wishlist': typeof AuthenticatedWishlistRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/test': typeof TestRoute
   '/unauthorized': typeof UnauthorizedRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -165,6 +174,7 @@ export interface FileRouteTypes {
     | '/test'
     | '/unauthorized'
     | '/account'
+    | '/wishlist'
     | '/api/$'
     | '/auth/login'
     | '/products/$slug'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/test'
     | '/unauthorized'
     | '/account'
+    | '/wishlist'
     | '/api/$'
     | '/auth/login'
     | '/products/$slug'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/test'
     | '/unauthorized'
     | '/_authenticated/account'
+    | '/_authenticated/wishlist'
     | '/api/$'
     | '/auth/login'
     | '/products/$slug'
@@ -273,6 +285,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/wishlist': {
+      id: '/_authenticated/wishlist'
+      path: '/wishlist'
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof AuthenticatedWishlistRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/api/$': {
@@ -359,10 +378,12 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

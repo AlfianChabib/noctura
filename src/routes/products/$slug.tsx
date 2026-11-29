@@ -3,7 +3,6 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { MotionConfig } from "framer-motion";
 import {
 	ArrowLeft,
-	Bookmark,
 	Check,
 	ChevronRight,
 	ShieldCheck,
@@ -15,6 +14,7 @@ import { ProductGallery } from "@/components/catalog/product-gallery";
 import { SizeGuideModal } from "@/components/catalog/size-guide-modal";
 import { SizeSelector } from "@/components/catalog/size-selector";
 import { StorefrontShell } from "@/components/catalog/storefront-shell";
+import { WishlistButton } from "@/components/catalog/wishlist-button";
 import {
 	Accordion,
 	AccordionContent,
@@ -32,7 +32,6 @@ import {
 } from "@/lib/params/pdp-search";
 import { productBySlugQueryOptions } from "@/lib/queries/storefront-catalog";
 import { buildProductHeadMetadata } from "@/lib/seo/product-seo";
-import { cn } from "@/lib/utils";
 import { guestCartActions } from "@/store/guest-cart.store";
 import { uiActions, useUiStore } from "@/store/ui.store";
 
@@ -110,7 +109,6 @@ function ProductDetailPage() {
 	const [sizeError, setSizeError] = useState(false);
 	const [addedVariantSku, setAddedVariantSku] = useState<string | null>(null);
 	const [bagLimitNotice, setBagLimitNotice] = useState<string | null>(null);
-	const [isSaved, setIsSaved] = useState(false);
 
 	useEffect(() => {
 		return () => {
@@ -424,26 +422,12 @@ function ProductDetailPage() {
 											)}
 										</Button>
 
-										<Button
-											type="button"
-											variant="outline"
-											size="icon"
-											onClick={() => setIsSaved((prev) => !prev)}
-											aria-label={
-												isSaved
-													? `Remove ${product.name} from wishlist`
-													: `Save ${product.name} to wishlist`
-											}
-											aria-pressed={isSaved}
+										<WishlistButton
+											productId={product.id}
+											variantId={activeVariant?.id ?? null}
+											productName={product.name}
 											className="h-12 w-12"
-										>
-											<Bookmark
-												className={cn(
-													"h-4 w-4 stroke-[1.5]",
-													isSaved && "fill-current",
-												)}
-											/>
-										</Button>
+										/>
 									</div>
 
 									{addedVariantSku && activeVariant && (

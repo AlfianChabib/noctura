@@ -1,6 +1,7 @@
-import { createFileRoute, useRouteContext } from "@tanstack/react-router";
-import { Calendar, Mail, ShieldCheck, UserCheck } from "lucide-react";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
+import { Calendar, Heart, Mail, ShieldCheck, UserCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -20,14 +21,22 @@ function AccountPage() {
 
 	return (
 		<div className="space-y-8 max-w-4xl">
-			<div>
-				<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
-					Client Profile
-				</h1>
-				<p className="text-sm text-muted-foreground mt-1">
-					Manage your personal details, architectural sizing preferences, and
-					security settings.
-				</p>
+			<div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+				<div>
+					<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+						Client Profile
+					</h1>
+					<p className="text-sm text-muted-foreground mt-1">
+						Manage your personal details, architectural sizing preferences, and
+						security settings.
+					</p>
+				</div>
+				<Button asChild variant="outline" size="sm">
+					<Link to="/wishlist">
+						<Heart className="h-3.5 w-3.5 stroke-[1.5]" />
+						<span>View Wishlist</span>
+					</Link>
+				</Button>
 			</div>
 
 			<div className="grid gap-6 md:grid-cols-2">

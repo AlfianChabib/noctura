@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { WishlistButton } from "@/components/catalog/wishlist-button";
 import { ProductCard } from "@/components/ProductCard";
 import type { ColorVariant, Product } from "@/data/catalog";
 import { formatIdr } from "@/lib/format";
@@ -122,6 +123,14 @@ export function CatalogProductCard({
 			resolveSrcSet={(src) => buildFashionSrcSet(src, [400, 800, 1200])}
 			imageLoading={priority ? "eager" : "lazy"}
 			imageFetchPriority={priority ? "high" : "auto"}
+			wishlistSlot={
+				<WishlistButton
+					productId={item.id}
+					productName={item.name}
+					optimisticProduct={item}
+					appearance="card"
+				/>
+			}
 		/>
 	);
 }

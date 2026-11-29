@@ -5,11 +5,15 @@ import {
 	redirect,
 	useRouteContext,
 } from "@tanstack/react-router";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { Heart, LogOut, ShoppingBag, User as UserIcon } from "lucide-react";
+import { GuestCartDrawer } from "@/components/catalog/cart-drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useCartCount } from "@/hooks/use-cart-count";
 import { authClient } from "@/lib/auth-client";
+import { useWishlistQuery } from "@/lib/queries/wishlist";
 import { getSessionFn } from "@/server/auth-helpers";
+import { uiActions } from "@/store/ui.store";
 
 export const Route = createFileRoute("/_authenticated")({
 	beforeLoad: async ({ location }) => {
@@ -36,6 +40,8 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
 	const { user } = useRouteContext({ from: "/_authenticated" });
+	const bagCount = useCartCount();
+	const { count: wishlistCount } = useWishlistQuery();
 
 	const handleSignOut = async () => {
 		await authClient.signOut({
@@ -61,12 +67,27 @@ function AuthenticatedLayout() {
 						</Link>
 
 						<nav className="hidden md:flex items-center gap-6 text-xs uppercase tracking-widest text-muted-foreground font-sans">
-							<Link to="/" className="hover:text-foreground transition-colors">
+							<Link
+								to="/products"
+								search={{}}
+								className="hover:text-foreground transition-colors"
+							>
 								Storefront
 							</Link>
 							<Link
+								to="/wishlist"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
+							>
+								<Heart className="h-3.5 w-3.5" />
+								<span>
+									Wishlist{wishlistCount > 0 ? ` (${wishlistCount})` : ""}
+								</span>
+							</Link>
+							<Link
 								to="/account"
-								className="text-foreground font-medium flex items-center gap-1.5"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
 							>
 								<UserIcon className="h-3.5 w-3.5" />
 								Account
@@ -74,7 +95,7 @@ function AuthenticatedLayout() {
 						</nav>
 					</div>
 
-					<div className="flex items-center gap-4">
+					<div className="flex items-center gap-3 sm:gap-4">
 						<div className="hidden sm:flex items-center gap-2">
 							<span className="text-xs text-muted-foreground">
 								{user.email}
@@ -86,6 +107,18 @@ function AuthenticatedLayout() {
 								{user.role || "customer"}
 							</Badge>
 						</div>
+
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => uiActions.openCartDrawer()}
+							data-testid="account-bag-button"
+							className="text-xs tracking-wider uppercase h-8 px-3"
+						>
+							<ShoppingBag className="h-3 w-3 mr-1.5" />
+							Bag ({bagCount})
+						</Button>
 
 						<Button
 							variant="outline"
@@ -112,8 +145,11 @@ function AuthenticatedLayout() {
 						NOCTURA © {new Date().getFullYear()} — Client Portal
 					</p>
 					<div className="flex gap-6 text-[11px] tracking-wider uppercase">
-						<Link to="/" className="hover:underline">
+						<Link to="/products" search={{}} className="hover:underline">
 							Back to Storefront
+						</Link>
+						<Link to="/wishlist" className="hover:underline">
+							Saved Wishlist
 						</Link>
 						<a href="#privacy" className="hover:underline">
 							Privacy Policy
@@ -124,6 +160,7 @@ function AuthenticatedLayout() {
 					</div>
 				</div>
 			</footer>
+			<GuestCartDrawer />
 		</div>
 	);
 }

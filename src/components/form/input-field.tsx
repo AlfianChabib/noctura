@@ -10,12 +10,14 @@ export interface InputFieldProps {
 	id?: string;
 	type?: React.HTMLInputTypeAttribute;
 	placeholder?: string;
+	autoComplete?: string;
 	min?: number;
 	max?: number;
 	step?: number;
 	disabled?: boolean;
 	readOnly?: boolean;
 	className?: string;
+	labelClassName?: string;
 	inputClassName?: string;
 	onValueChange?: (value: string) => void;
 }
@@ -26,12 +28,14 @@ export function InputField({
 	id,
 	type = "text",
 	placeholder,
+	autoComplete,
 	min,
 	max,
 	step,
 	disabled,
 	readOnly,
 	className,
+	labelClassName,
 	inputClassName,
 	onValueChange,
 }: InputFieldProps) {
@@ -50,10 +54,12 @@ export function InputField({
 			description={description}
 			error={error}
 			className={className}
+			labelClassName={labelClassName}
 		>
 			<Input
 				id={inputId}
 				type={type}
+				autoComplete={autoComplete}
 				min={min}
 				max={max}
 				step={step}

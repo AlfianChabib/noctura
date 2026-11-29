@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
+import { AuthPromptModal } from "@/components/auth/auth-prompt-modal";
+import { Toaster } from "@/components/ui/toaster";
 import { useGuestCartHydration } from "@/hooks/use-cart-count";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
@@ -169,7 +171,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 				<HeadContent />
 			</head>
 			<body>
-				<NuqsAdapter>{children}</NuqsAdapter>
+				<NuqsAdapter>
+					{children}
+					<AuthPromptModal />
+					<Toaster />
+				</NuqsAdapter>
 				<TanStackDevtools
 					config={{
 						position: "bottom-right",

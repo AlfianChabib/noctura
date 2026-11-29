@@ -12,6 +12,7 @@ export interface ProductCardProps {
 	product: Product;
 	isSaved?: boolean;
 	onToggleSave?: (productId: string) => void;
+	wishlistSlot?: React.ReactNode;
 	onQuickAdd?: (product: Product, color: ColorVariant, size: string) => void;
 	onOpenDetail?: (product: Product, selectedColor: ColorVariant) => void;
 	productHref?: string;
@@ -32,6 +33,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 	product,
 	isSaved = false,
 	onToggleSave,
+	wishlistSlot,
 	onQuickAdd,
 	onOpenDetail,
 	productHref,
@@ -262,35 +264,39 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 					</>
 				)}
 
-				{/* Minimal Save / Bookmark Affordance */}
-				{onToggleSave && (
-					<motion.button
-						type="button"
-						whileTap={{ scale: 0.9 }}
-						onClick={(e) => {
-							e.stopPropagation();
-							onToggleSave(product.id);
-						}}
-						aria-label={
-							isSaved
-								? `Remove ${product.title} from saved`
-								: `Save ${product.title}`
-						}
-						aria-pressed={isSaved}
-						className={cn(
-							"absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-none bg-background/85 text-foreground backdrop-blur-xs transition-opacity duration-200 hover:bg-background focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-							isSaved || isHovered
-								? "opacity-100"
-								: "opacity-0 sm:group-focus-within:opacity-100",
-						)}
-					>
-						<Bookmark
+				{/* Minimal Save / Wishlist Affordance */}
+				{wishlistSlot ? (
+					<div className="absolute right-3 top-3 z-10">{wishlistSlot}</div>
+				) : (
+					onToggleSave && (
+						<motion.button
+							type="button"
+							whileTap={{ scale: 0.9 }}
+							onClick={(e) => {
+								e.stopPropagation();
+								onToggleSave(product.id);
+							}}
+							aria-label={
+								isSaved
+									? `Remove ${product.title} from saved`
+									: `Save ${product.title}`
+							}
+							aria-pressed={isSaved}
 							className={cn(
-								"h-3.5 w-3.5 stroke-[1.5] transition-colors",
-								isSaved && "fill-foreground",
+								"absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-none bg-background/85 text-foreground backdrop-blur-xs transition-opacity duration-200 hover:bg-background focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+								isSaved || isHovered
+									? "opacity-100"
+									: "opacity-0 sm:group-focus-within:opacity-100",
 							)}
-						/>
-					</motion.button>
+						>
+							<Bookmark
+								className={cn(
+									"h-3.5 w-3.5 stroke-[1.5] transition-colors",
+									isSaved && "fill-foreground",
+								)}
+							/>
+						</motion.button>
+					)
 				)}
 
 				{/* Quick-Add Size Overlay Bar — Subtle Slide Up on Hover */}
