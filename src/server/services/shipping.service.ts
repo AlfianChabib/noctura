@@ -4,10 +4,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { productVariants } from "@/db/schema/catalog";
 import { shippingRateCache } from "@/db/schema/logistics";
-import { env } from "@/env";
 import type {
-	RajaOngkirConfig,
-	RajaOngkirEnvelope,
 	RawDestinationItem,
 	RawDomesticCostItem,
 	ShippingService,
@@ -32,17 +29,14 @@ import {
 	isCargoService,
 	type ParcelItemDimensionInput,
 } from "@/shared/utils/volumetric-calculator";
+import { createRajaOngkirClient } from "../lib/rajaongkir-client";
 import {
 	buildRateIdentity,
 	buildShippingRateCacheKey,
 	createInMemoryDestinationCache,
-	DEFAULT_RAJAONGKIR_BASE_URL,
 	DESTINATION_CACHE_TTL_MS,
-	normalizeBaseUrl,
 	normalizeDestinationItem,
 	normalizeDomesticCostItem,
-	RAJAONGKIR_TIMEOUT_MS,
-	resolveApiKey,
 	resolveOriginSubdistrictId,
 	SHIPPING_RATE_CACHE_TTL_MS,
 } from "../lib/shipping-helpers";
@@ -51,78 +45,18 @@ const cachedRatesPayloadSchema = z.object({
 	rates: z.array(shippingRateOptionSchema),
 });
 
-function defaultGetConfig(): Partial<RajaOngkirConfig> {
-	return {
-		apiKey: env.RAJAONGKIR_API_KEY,
-		baseUrl: env.RAJAONGKIR_BASE_URL ?? DEFAULT_RAJAONGKIR_BASE_URL,
-		originSubdistrictId: env.RAJAONGKIR_ORIGIN_SUBDISTRICT_ID,
-	};
-}
-
 export function createShippingService(
 	deps: ShippingServiceDeps = {},
 ): ShippingService {
 	const database = deps.db ?? db;
-	const fetchFn = deps.fetchFn ?? fetch;
-	const getConfig = deps.getConfig ?? defaultGetConfig;
+	const rajaongkirClient = createRajaOngkirClient({
+		fetchFn: deps.fetchFn,
+		getConfig: deps.getConfig,
+	});
+	const getConfig = rajaongkirClient.getConfig;
 	const destinationCache =
 		deps.destinationCache ?? createInMemoryDestinationCache();
 	const now = deps.now ?? (() => new Date());
-
-	async function callRajaOngkir<T>(
-		path: string,
-		init: RequestInit,
-		contextLabel: string,
-	): Promise<T> {
-		const config = getConfig();
-		const apiKey = resolveApiKey(config);
-		const baseUrl = normalizeBaseUrl(config.baseUrl);
-		const targetUrl = new URL(path.replace(/^\/+/, ""), baseUrl).toString();
-
-		const headers = new Headers(init.headers);
-		headers.set("key", apiKey);
-
-		let response: Response;
-		try {
-			response = await fetchFn(targetUrl, {
-				...init,
-				headers,
-				signal: init.signal ?? AbortSignal.timeout(RAJAONGKIR_TIMEOUT_MS),
-			});
-			console.log(response, "rajaongkir response");
-		} catch (error) {
-			const isTimeout =
-				error instanceof Error &&
-				(error.name === "TimeoutError" || error.name === "AbortError");
-			throw new HTTPException(isTimeout ? 504 : 502, {
-				message: isTimeout
-					? `Permintaan ${contextLabel} ke RajaOngkir melebihi batas waktu.`
-					: `Gagal menghubungi layanan RajaOngkir saat ${contextLabel}.`,
-			});
-		}
-
-		const payload = (await response
-			.json()
-			.catch(() => null)) as RajaOngkirEnvelope<T> | null;
-
-		const metaCode = Number(payload?.meta?.code);
-		const hasMetaError =
-			payload?.meta?.status === false ||
-			payload?.meta?.status === "error" ||
-			(Number.isFinite(metaCode) && metaCode >= 400);
-
-		if (!response.ok || hasMetaError) {
-			const upstreamMessage =
-				typeof payload?.meta?.message === "string" && payload.meta.message
-					? payload.meta.message
-					: `RajaOngkir mengembalikan status HTTP ${response.status}.`;
-			throw new HTTPException(502, {
-				message: `Gagal ${contextLabel}: ${upstreamMessage}`,
-			});
-		}
-
-		return (payload?.data ?? ([] as unknown)) as T;
-	}
 
 	async function readRateCache(
 		cacheKey: string,
@@ -197,22 +131,14 @@ export function createShippingService(
 		volumetricByDivisor: { regular: number; cargo: number };
 		actualWeightGrams: number;
 	}): Promise<ShippingRateOption[]> {
-		const formBody = new URLSearchParams({
-			origin: String(params.originSubdistrictId),
-			destination: String(params.destinationSubdistrictId),
-			weight: String(params.weightGrams),
-			courier: params.couriers.join(":"),
-			price: "lowest",
-		});
-
-		const rawRates = await callRajaOngkir<RawDomesticCostItem[]>(
+		const rawRates = await rajaongkirClient.postForm<RawDomesticCostItem[]>(
 			"calculate/domestic-cost",
 			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/x-www-form-urlencoded",
-				},
-				body: formBody.toString(),
+				origin: String(params.originSubdistrictId),
+				destination: String(params.destinationSubdistrictId),
+				weight: String(params.weightGrams),
+				courier: params.couriers.join(":"),
+				price: "lowest",
 			},
 			"menghitung ongkos kirim",
 		);
@@ -297,7 +223,7 @@ export function createShippingService(
 				offset: String(query.offset),
 			});
 
-			const rawData = await callRajaOngkir<RawDestinationItem[]>(
+			const rawData = await rajaongkirClient.request<RawDestinationItem[]>(
 				`destination/domestic-destination?${searchParams.toString()}`,
 				{ method: "GET" },
 				"mencari wilayah tujuan",

@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import { InvoiceView } from "@/components/orders/invoice-view";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import { WaybillTracker } from "@/components/orders/waybill-tracker";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -257,6 +258,12 @@ function OrderDetailAndInvoicePage() {
 					</div>
 				)}
 			</section>
+
+			{/* Live AWB Waybill Tracking (Non-Printable) */}
+			<WaybillTracker
+				order={order}
+				onDeliveredDetected={() => void invalidateOrderQueries()}
+			/>
 
 			{/* Printable A4 Digital Invoice */}
 			<InvoiceView order={order} />

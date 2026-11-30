@@ -14,6 +14,7 @@ import type {
 	OrderDetailResponse,
 	OrderListQuery,
 } from "@/shared/schemas/orders";
+import type { OrderTrackingResponse } from "@/shared/schemas/tracking";
 
 export const orderKeys = {
 	all: ["orders"] as const,
@@ -21,6 +22,8 @@ export const orderKeys = {
 	list: (filter: OrderListQuery) => [...orderKeys.lists(), filter] as const,
 	details: () => [...orderKeys.all, "detail"] as const,
 	detail: (orderId: string) => [...orderKeys.details(), orderId] as const,
+	tracking: (orderId: string) =>
+		[...orderKeys.detail(orderId), "tracking"] as const,
 };
 
 export class OrderApiError extends Error {
@@ -93,6 +96,31 @@ export const orderDetailQueryOptions = (orderId: string) =>
 
 export function useOrderDetailQuery(orderId: string) {
 	return useQuery(orderDetailQueryOptions(orderId));
+}
+
+export const orderTrackingQueryOptions = (orderId: string, enabled = true) =>
+	queryOptions({
+		queryKey: orderKeys.tracking(orderId),
+		enabled: Boolean(orderId) && enabled,
+		staleTime: 1000 * 60 * 5,
+		queryFn: async (): Promise<OrderTrackingResponse> => {
+			const client = await getIsomorphicApi();
+			const res = await client.orders[":id"].tracking.$get({
+				param: { id: orderId },
+			});
+			if (!res.ok) {
+				const message = await getApiErrorMessage(
+					res,
+					"Gagal memuat pelacakan resi pengiriman.",
+				);
+				throw new OrderApiError(message, res.status);
+			}
+			return (await res.json()) as OrderTrackingResponse;
+		},
+	});
+
+export function useOrderTrackingQuery(orderId: string, enabled = true) {
+	return useQuery(orderTrackingQueryOptions(orderId, enabled));
 }
 
 export function useOrderPrefetchers() {
