@@ -40,7 +40,8 @@ export const MIDTRANS_SANDBOX_CORE_API_BASE_URL =
 	"https://api.sandbox.midtrans.com/v2";
 export const MIDTRANS_PRODUCTION_CORE_API_BASE_URL =
 	"https://api.midtrans.com/v2";
-export const MIDTRANS_TIMEOUT_MS = 10_000;
+export const MIDTRANS_TIMEOUT_MS = 15_000;
+export const MIDTRANS_MAX_FETCH_ATTEMPTS = 2;
 
 const RESERVED_ITEM_IDS = new Set(["SHIPPING", "DISCOUNT"]);
 const MIDTRANS_ORDER_ID_REGEX = /^[A-Za-z0-9._~-]+$/;
@@ -373,28 +374,47 @@ export function createMidtransService(
 			referenceTime,
 		);
 
-		let response: Response;
-		try {
-			response = await fetchFn(snapApiUrl, {
-				method: "POST",
-				headers: {
-					Accept: "application/json",
-					"Content-Type": "application/json",
-					Authorization: buildMidtransBasicAuthHeader(serverKey),
-				},
-				body: JSON.stringify(payload),
-				signal: AbortSignal.timeout(MIDTRANS_TIMEOUT_MS),
-			});
-		} catch (error) {
-			const isTimeout =
-				error instanceof Error &&
-				(error.name === "TimeoutError" || error.name === "AbortError");
-			throw new ApiDomainError(isTimeout ? 504 : 502, {
-				code: isTimeout ? "MIDTRANS_TIMEOUT" : "MIDTRANS_UNREACHABLE",
-				message: isTimeout
-					? "Permintaan ke Midtrans Snap API melebihi batas waktu."
-					: "Gagal menghubungi layanan pembayaran Midtrans Snap.",
-				cause: error,
+		let response: Response | undefined;
+		let lastNetworkError: unknown;
+		for (
+			let attempt = 1;
+			attempt <= MIDTRANS_MAX_FETCH_ATTEMPTS;
+			attempt += 1
+		) {
+			try {
+				response = await fetchFn(snapApiUrl, {
+					method: "POST",
+					headers: {
+						Accept: "application/json",
+						"Content-Type": "application/json",
+						Authorization: buildMidtransBasicAuthHeader(serverKey),
+					},
+					body: JSON.stringify(payload),
+					signal: AbortSignal.timeout(MIDTRANS_TIMEOUT_MS),
+				});
+				break;
+			} catch (error) {
+				lastNetworkError = error;
+				if (attempt >= MIDTRANS_MAX_FETCH_ATTEMPTS) {
+					const isTimeout =
+						error instanceof Error &&
+						(error.name === "TimeoutError" || error.name === "AbortError");
+					throw new ApiDomainError(isTimeout ? 504 : 502, {
+						code: isTimeout ? "MIDTRANS_TIMEOUT" : "MIDTRANS_UNREACHABLE",
+						message: isTimeout
+							? "Permintaan ke Midtrans Snap API melebihi batas waktu."
+							: "Gagal menghubungi layanan pembayaran Midtrans Snap.",
+						cause: error,
+					});
+				}
+			}
+		}
+
+		if (!response) {
+			throw new ApiDomainError(502, {
+				code: "MIDTRANS_UNREACHABLE",
+				message: "Gagal menghubungi layanan pembayaran Midtrans Snap.",
+				cause: lastNetworkError,
 			});
 		}
 

@@ -16,6 +16,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TestRouteImport } from './routes/test'
 import { Route as UnauthorizedRouteImport } from './routes/unauthorized'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
@@ -25,6 +26,7 @@ import { Route as AdminAdminIndexRouteImport } from './routes/_admin/admin/index
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AdminAdminProductsIndexRouteImport } from './routes/_admin/admin/products/index'
 import { Route as AdminAdminProductsNewRouteImport } from './routes/_admin/admin/products/new'
+import { Route as AuthenticatedOrdersOrderIdSuccessRouteImport } from './routes/_authenticated/orders/$orderId/success'
 import { Route as AdminAdminProductsIdEditRouteImport } from './routes/_admin/admin/products/$id/edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +60,11 @@ const UnauthorizedRoute = UnauthorizedRouteImport.update({
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedCheckoutRoute = AuthenticatedCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
@@ -105,6 +112,12 @@ const AdminAdminProductsNewRoute = AdminAdminProductsNewRouteImport.update({
   path: '/admin/products/new',
   getParentRoute: () => AdminRoute,
 } as any)
+const AuthenticatedOrdersOrderIdSuccessRoute =
+  AuthenticatedOrdersOrderIdSuccessRouteImport.update({
+    id: '/orders/$orderId/success',
+    path: '/orders/$orderId/success',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AdminAdminProductsIdEditRoute =
   AdminAdminProductsIdEditRouteImport.update({
     id: '/admin/products/$id/edit',
@@ -118,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/test': typeof TestRoute
   '/unauthorized': typeof UnauthorizedRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/checkout': typeof AuthenticatedCheckoutRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
@@ -126,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin/': typeof AdminAdminIndexRoute
   '/admin/products/new': typeof AdminAdminProductsNewRoute
+  '/orders/$orderId/success': typeof AuthenticatedOrdersOrderIdSuccessRoute
   '/admin/products/': typeof AdminAdminProductsIndexRoute
   '/admin/products/$id/edit': typeof AdminAdminProductsIdEditRoute
 }
@@ -135,6 +150,7 @@ export interface FileRoutesByTo {
   '/test': typeof TestRoute
   '/unauthorized': typeof UnauthorizedRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/checkout': typeof AuthenticatedCheckoutRoute
   '/wishlist': typeof AuthenticatedWishlistRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
@@ -143,6 +159,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/admin': typeof AdminAdminIndexRoute
   '/admin/products/new': typeof AdminAdminProductsNewRoute
+  '/orders/$orderId/success': typeof AuthenticatedOrdersOrderIdSuccessRoute
   '/admin/products': typeof AdminAdminProductsIndexRoute
   '/admin/products/$id/edit': typeof AdminAdminProductsIdEditRoute
 }
@@ -155,6 +172,7 @@ export interface FileRoutesById {
   '/test': typeof TestRoute
   '/unauthorized': typeof UnauthorizedRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/api/$': typeof ApiSplatRoute
   '/auth/login': typeof AuthLoginRoute
@@ -163,6 +181,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_admin/admin/': typeof AdminAdminIndexRoute
   '/_admin/admin/products/new': typeof AdminAdminProductsNewRoute
+  '/_authenticated/orders/$orderId/success': typeof AuthenticatedOrdersOrderIdSuccessRoute
   '/_admin/admin/products/': typeof AdminAdminProductsIndexRoute
   '/_admin/admin/products/$id/edit': typeof AdminAdminProductsIdEditRoute
 }
@@ -174,6 +193,7 @@ export interface FileRouteTypes {
     | '/test'
     | '/unauthorized'
     | '/account'
+    | '/checkout'
     | '/wishlist'
     | '/api/$'
     | '/auth/login'
@@ -182,6 +202,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/admin/'
     | '/admin/products/new'
+    | '/orders/$orderId/success'
     | '/admin/products/'
     | '/admin/products/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -191,6 +212,7 @@ export interface FileRouteTypes {
     | '/test'
     | '/unauthorized'
     | '/account'
+    | '/checkout'
     | '/wishlist'
     | '/api/$'
     | '/auth/login'
@@ -199,6 +221,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/admin'
     | '/admin/products/new'
+    | '/orders/$orderId/success'
     | '/admin/products'
     | '/admin/products/$id/edit'
   id:
@@ -210,6 +233,7 @@ export interface FileRouteTypes {
     | '/test'
     | '/unauthorized'
     | '/_authenticated/account'
+    | '/_authenticated/checkout'
     | '/_authenticated/wishlist'
     | '/api/$'
     | '/auth/login'
@@ -218,6 +242,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/_admin/admin/'
     | '/_admin/admin/products/new'
+    | '/_authenticated/orders/$orderId/success'
     | '/_admin/admin/products/'
     | '/_admin/admin/products/$id/edit'
   fileRoutesById: FileRoutesById
@@ -287,6 +312,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/checkout': {
+      id: '/_authenticated/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof AuthenticatedCheckoutRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/wishlist': {
       id: '/_authenticated/wishlist'
       path: '/wishlist'
@@ -350,6 +382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminProductsNewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_authenticated/orders/$orderId/success': {
+      id: '/_authenticated/orders/$orderId/success'
+      path: '/orders/$orderId/success'
+      fullPath: '/orders/$orderId/success'
+      preLoaderRoute: typeof AuthenticatedOrdersOrderIdSuccessRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_admin/admin/products/$id/edit': {
       id: '/_admin/admin/products/$id/edit'
       path: '/admin/products/$id/edit'
@@ -378,12 +417,17 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedCheckoutRoute: typeof AuthenticatedCheckoutRoute
   AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
+  AuthenticatedOrdersOrderIdSuccessRoute: typeof AuthenticatedOrdersOrderIdSuccessRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedCheckoutRoute: AuthenticatedCheckoutRoute,
   AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
+  AuthenticatedOrdersOrderIdSuccessRoute:
+    AuthenticatedOrdersOrderIdSuccessRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

@@ -5,6 +5,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { auth } from "@/lib/auth";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { timingMiddleware } from "./middleware/timing";
+import { addressesRoute } from "./routes/addresses";
 import { authGuardRoute } from "./routes/auth-guard";
 import { cartRoute } from "./routes/cart";
 import { catalogRoute } from "./routes/catalog";
@@ -12,6 +13,7 @@ import { checkoutRoute } from "./routes/checkout";
 import { healthRoute } from "./routes/health";
 import { inventoryRoute } from "./routes/inventory";
 import { mediaRoute } from "./routes/media";
+import { ordersRoute } from "./routes/orders";
 import { paymentsRoute } from "./routes/payments";
 import { shippingRoute } from "./routes/shipping";
 import { voucherRoute } from "./routes/vouchers";
@@ -47,11 +49,13 @@ const routes = app
 	.route("/health", healthRoute)
 	.route("/auth-guard", authGuardRoute)
 	.route("/media", mediaRoute)
+	.route("/addresses", addressesRoute)
 	.route("/wishlist", wishlistRoute)
 	.route("/cart", cartRoute)
 	.route("/shipping", shippingRoute)
 	.route("/vouchers", voucherRoute)
 	.route("/checkout", checkoutRoute)
+	.route("/orders", ordersRoute)
 	.route("/webhooks", webhooksRoute)
 	.route("/", paymentsRoute)
 	.route("/", catalogRoute)

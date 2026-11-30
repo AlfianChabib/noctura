@@ -1,6 +1,9 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
-import { cartMergeInputSchema } from "@/shared/schemas/cart";
+import {
+	addCartItemInputSchema,
+	cartMergeInputSchema,
+} from "@/shared/schemas/cart";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
 import { cartService } from "../services/cart.service";
@@ -24,6 +27,12 @@ export function createCartRoute({
 		.get("/", async (c) => {
 			const user = c.get("user");
 			const result = await service.getUserCart(user.id);
+			return c.json(result, 200);
+		})
+		.post("/items", zodValidator("json", addCartItemInputSchema), async (c) => {
+			const user = c.get("user");
+			const { variantId, quantity } = c.req.valid("json");
+			const result = await service.addCartItem(user.id, variantId, quantity);
 			return c.json(result, 200);
 		})
 		.post("/merge", zodValidator("json", cartMergeInputSchema), async (c) => {

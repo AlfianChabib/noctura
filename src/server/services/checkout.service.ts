@@ -1,9 +1,9 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db } from "@/db";
 import { userAddresses } from "@/db/schema/auth";
 import { products, productVariants, stockMovements } from "@/db/schema/catalog";
-import { payments, shipments } from "@/db/schema/logistics";
+import { shipments } from "@/db/schema/logistics";
 import {
 	cartItems,
 	carts,
@@ -17,6 +17,7 @@ import type {
 	CheckoutActor,
 	CheckoutService,
 	CheckoutServiceDeps,
+	SnapPaymentResult,
 } from "@/server/types/checkout";
 import type {
 	CheckoutInput,
@@ -30,8 +31,8 @@ import {
 	aggregateCheckoutItems,
 	buildSnapPaymentRequest,
 	defaultGenerateOrderNumber,
+	hydrateCheckoutOrderResponse,
 	mapOrderItemRow,
-	mapPaymentRow,
 	mapShipmentRow,
 	persistSnapPayment,
 } from "../lib/checkout-helpers";
@@ -213,59 +214,7 @@ export function createCheckoutService(
 	async function hydrateOrderResponse(
 		orderRow: typeof orders.$inferSelect,
 	): Promise<CheckoutOrderResponse> {
-		const [itemRows, shipmentRows, paymentRows] = await Promise.all([
-			database
-				.select()
-				.from(orderItems)
-				.where(eq(orderItems.orderId, orderRow.id)),
-			database
-				.select()
-				.from(shipments)
-				.where(
-					and(
-						eq(shipments.orderId, orderRow.id),
-						eq(shipments.direction, "outbound"),
-					),
-				)
-				.orderBy(asc(shipments.createdAt))
-				.limit(1),
-			database
-				.select()
-				.from(payments)
-				.where(eq(payments.orderId, orderRow.id))
-				.orderBy(desc(payments.createdAt))
-				.limit(1),
-		]);
-
-		const outboundShipment = shipmentRows[0];
-		if (!outboundShipment) {
-			throw new HTTPException(500, {
-				message: "Data pengiriman pesanan tidak ditemukan.",
-			});
-		}
-
-		return {
-			id: orderRow.id,
-			orderNumber: orderRow.orderNumber,
-			idempotencyKey: orderRow.idempotencyKey ?? "",
-			userId: orderRow.userId,
-			orderStatus: orderRow.orderStatus,
-			paymentStatus: orderRow.paymentStatus,
-			subtotalIdr: orderRow.subtotalIdr,
-			discountIdr: orderRow.discountIdr,
-			shippingCostIdr: orderRow.shippingCostIdr,
-			grandTotalIdr: orderRow.grandTotalIdr,
-			voucherId: orderRow.voucherId,
-			voucherCodeSnapshot: orderRow.voucherCodeSnapshot,
-			customerEmailSnapshot: orderRow.customerEmailSnapshot,
-			shippingAddressSnapshot: orderRow.shippingAddressSnapshot,
-			customerNotes: orderRow.customerNotes,
-			reservedUntil: orderRow.reservedUntil.toISOString(),
-			createdAt: orderRow.createdAt.toISOString(),
-			items: itemRows.map(mapOrderItemRow),
-			shipment: mapShipmentRow(outboundShipment),
-			payment: paymentRows[0] ? mapPaymentRow(paymentRows[0]) : null,
-		};
+		return hydrateCheckoutOrderResponse(database, orderRow);
 	}
 
 	async function initiatePaymentIfNeeded(
@@ -285,15 +234,32 @@ export function createCheckoutService(
 			return order;
 		}
 
-		const snapResult = await paymentGateway.createSnapTransaction(
-			buildSnapPaymentRequest({
-				order,
-				items: order.items,
-				actor,
-				attempt: 1,
-				reservedUntil: reservedUntilDate,
-			}),
-		);
+		let snapResult: SnapPaymentResult;
+		try {
+			snapResult = await paymentGateway.createSnapTransaction(
+				buildSnapPaymentRequest({
+					order,
+					items: order.items,
+					actor,
+					attempt: 1,
+					reservedUntil: reservedUntilDate,
+				}),
+			);
+		} catch (err) {
+			if (err instanceof ApiDomainError) {
+				throw new ApiDomainError(err.status, {
+					code: err.code,
+					message: err.message,
+					details: {
+						...(err.details ?? {}),
+						orderId: order.id,
+						orderNumber: order.orderNumber,
+					},
+					cause: err.cause,
+				});
+			}
+			throw err;
+		}
 
 		const { payment } = await persistSnapPayment(database, {
 			orderId: order.id,

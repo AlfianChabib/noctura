@@ -205,6 +205,68 @@ export function createCartService(deps: CartServiceDeps = {}): CartService {
 			return fetchUserCart(userId);
 		},
 
+		async addCartItem(
+			userId: string,
+			variantId: string,
+			quantity: number,
+		): Promise<UserCartResponse> {
+			const cartId = await getOrCreateCartId(userId);
+
+			const [variant] = await database
+				.select({
+					stockQuantity: productVariants.stockQuantity,
+					reservedQuantity: productVariants.reservedQuantity,
+					isActive: productVariants.isActive,
+				})
+				.from(productVariants)
+				.where(eq(productVariants.id, variantId))
+				.limit(1);
+
+			if (!variant?.isActive) {
+				throw new HTTPException(404, {
+					message: "Varian produk ini tidak aktif atau tidak ditemukan.",
+				});
+			}
+
+			const availableStock = computeAvailableStock(
+				variant.stockQuantity,
+				variant.reservedQuantity,
+			);
+			if (availableStock <= 0) {
+				throw new HTTPException(409, {
+					message: "Stok produk ini telah habis.",
+				});
+			}
+
+			const [existingItem] = await database
+				.select({
+					id: cartItems.id,
+					quantity: cartItems.quantity,
+				})
+				.from(cartItems)
+				.where(
+					and(eq(cartItems.cartId, cartId), eq(cartItems.variantId, variantId)),
+				)
+				.limit(1);
+
+			const existingQty = existingItem?.quantity ?? 0;
+			if (existingQty >= availableStock) {
+				throw new HTTPException(409, {
+					message: `Stok maksimal yang tersedia (${availableStock} pcs) sudah ada di keranjang Anda.`,
+				});
+			}
+
+			const targetQty = Math.min(existingQty + quantity, availableStock);
+			await upsertCartItemQuantity(
+				cartId,
+				variantId,
+				targetQty,
+				existingItem?.id,
+			);
+
+			return fetchUserCart(userId, cartId);
+		},
+
 		async mergeGuestCart(
 			userId: string,
 			input: CartMergeInput,

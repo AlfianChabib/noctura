@@ -1,15 +1,20 @@
 import {
+	QueryClient,
+	QueryClientContext,
 	queryOptions,
 	useMutation,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { useContext } from "react";
 import { api } from "@/lib/api-client";
+import { authClient } from "@/lib/auth-client";
 import {
 	getApiErrorMessage,
 	getIsomorphicApi,
 } from "@/lib/queries/isomorphic-api";
 import type {
+	AddCartItemInput,
 	CartMergeInput,
 	CartMergeResponse,
 	UserCartResponse,
@@ -51,8 +56,47 @@ export const cartQueryOptions = () =>
 		staleTime: 1000 * 30,
 	});
 
+const DISABLED_FALLBACK_QUERY_CLIENT = new QueryClient();
+
 export function useCart() {
-	return useQuery(cartQueryOptions());
+	const contextQueryClient = useContext(QueryClientContext);
+	const { data: session } = authClient.useSession();
+	const isAuthenticated = Boolean(session?.user);
+
+	return useQuery(
+		{
+			...cartQueryOptions(),
+			enabled: Boolean(contextQueryClient) && isAuthenticated,
+		},
+		contextQueryClient ?? DISABLED_FALLBACK_QUERY_CLIENT,
+	);
+}
+
+export function useAddCartItemMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async (input: AddCartItemInput): Promise<UserCartResponse> => {
+			const res = await api.cart.items.$post({
+				json: {
+					variantId: input.variantId,
+					quantity: input.quantity ?? 1,
+				},
+			});
+			if (!res.ok) {
+				const message = await getApiErrorMessage(
+					res,
+					"Gagal menambahkan produk ke keranjang.",
+				);
+				throw new CartApiError(message, res.status);
+			}
+			return (await res.json()) as UserCartResponse;
+		},
+		onSuccess: (updatedCart) => {
+			queryClient.setQueryData(cartKeys.detail(), updatedCart);
+			void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+		},
+	});
 }
 
 export function useMergeCartMutation() {

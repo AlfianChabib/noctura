@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { HTTPException } from "hono/http-exception";
 import type { Database } from "@/db";
-import { payments, type shipments } from "@/db/schema/logistics";
-import type { orderItems, orders } from "@/db/schema/orders";
+import { payments, shipments } from "@/db/schema/logistics";
+import { orderItems, type orders } from "@/db/schema/orders";
 import { ApiDomainError } from "@/server/middleware/error-handler";
 import type {
 	CheckoutActor,
@@ -10,6 +11,7 @@ import type {
 } from "@/server/types/checkout";
 import type {
 	CheckoutOrderItemResponse,
+	CheckoutOrderResponse,
 	CheckoutPaymentResponse,
 	CheckoutShipmentResponse,
 } from "@/shared/schemas/checkout";
@@ -220,5 +222,64 @@ export async function persistSnapPayment(
 	return {
 		payment: existingPayment ? mapPaymentRow(existingPayment) : null,
 		inserted: false,
+	};
+}
+
+export async function hydrateCheckoutOrderResponse(
+	database: Database,
+	orderRow: typeof orders.$inferSelect,
+): Promise<CheckoutOrderResponse> {
+	const [itemRows, shipmentRows, paymentRows] = await Promise.all([
+		database
+			.select()
+			.from(orderItems)
+			.where(eq(orderItems.orderId, orderRow.id)),
+		database
+			.select()
+			.from(shipments)
+			.where(
+				and(
+					eq(shipments.orderId, orderRow.id),
+					eq(shipments.direction, "outbound"),
+				),
+			)
+			.orderBy(asc(shipments.createdAt))
+			.limit(1),
+		database
+			.select()
+			.from(payments)
+			.where(eq(payments.orderId, orderRow.id))
+			.orderBy(desc(payments.createdAt))
+			.limit(1),
+	]);
+
+	const outboundShipment = shipmentRows[0];
+	if (!outboundShipment) {
+		throw new HTTPException(500, {
+			message: "Data pengiriman pesanan tidak ditemukan.",
+		});
+	}
+
+	return {
+		id: orderRow.id,
+		orderNumber: orderRow.orderNumber,
+		idempotencyKey: orderRow.idempotencyKey ?? "",
+		userId: orderRow.userId,
+		orderStatus: orderRow.orderStatus,
+		paymentStatus: orderRow.paymentStatus,
+		subtotalIdr: orderRow.subtotalIdr,
+		discountIdr: orderRow.discountIdr,
+		shippingCostIdr: orderRow.shippingCostIdr,
+		grandTotalIdr: orderRow.grandTotalIdr,
+		voucherId: orderRow.voucherId,
+		voucherCodeSnapshot: orderRow.voucherCodeSnapshot,
+		customerEmailSnapshot: orderRow.customerEmailSnapshot,
+		shippingAddressSnapshot: orderRow.shippingAddressSnapshot,
+		customerNotes: orderRow.customerNotes,
+		reservedUntil: orderRow.reservedUntil.toISOString(),
+		createdAt: orderRow.createdAt.toISOString(),
+		items: itemRows.map(mapOrderItemRow),
+		shipment: mapShipmentRow(outboundShipment),
+		payment: paymentRows[0] ? mapPaymentRow(paymentRows[0]) : null,
 	};
 }

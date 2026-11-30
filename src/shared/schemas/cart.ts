@@ -76,6 +76,21 @@ export const cartMergeInputSchema = z.object({
 
 export type CartMergeInput = z.infer<typeof cartMergeInputSchema>;
 
+export const addCartItemInputSchema = z.strictObject({
+	variantId: z.uuid({ error: "Variant ID harus berupa UUID yang valid." }),
+	quantity: z
+		.number()
+		.int({ error: "Quantity must be a whole integer." })
+		.min(1, "Quantity must be at least 1.")
+		.max(
+			MAX_CART_ITEM_QUANTITY,
+			`Quantity cannot exceed ${MAX_CART_ITEM_QUANTITY}.`,
+		)
+		.default(1),
+});
+
+export type AddCartItemInput = z.input<typeof addCartItemInputSchema>;
+
 export interface CartMergeAdjustment {
 	variantId: string;
 	requestedQuantity: number;

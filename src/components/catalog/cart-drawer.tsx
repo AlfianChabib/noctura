@@ -18,26 +18,56 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { useCartCount, useGuestCartItems } from "@/hooks/use-cart-count";
+import { authClient } from "@/lib/auth-client";
 import { formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
 import { COS_EASE } from "@/lib/motion";
+import {
+	useCart,
+	useClearCartMutation,
+	useRemoveCartItemMutation,
+	useUpdateCartItemMutation,
+} from "@/lib/queries/cart";
 import { cartVariantsQueryOptions } from "@/lib/queries/storefront-catalog";
 import type { CartResolvedVariant } from "@/shared/types/catalog";
 import { guestCartActions } from "@/store/guest-cart.store";
 import { uiActions, useUiStore } from "@/store/ui.store";
 
+interface DrawerLineItem {
+	variantId: string;
+	quantity: number;
+	productName: string | null;
+	productSlug: string | null;
+	colorName: string | null;
+	sizeLabel: string | null;
+	priceIdr: number | null;
+	availableQuantity: number | null;
+	imageUrl: string | null;
+	imageAlt: string | null;
+	isMissingFromCatalog: boolean;
+}
+
 export function GuestCartDrawer() {
 	const open = useUiStore((s) => s.isCartDrawerOpen);
-	const items = useGuestCartItems();
+	const { data: session } = authClient.useSession();
+	const isAuthenticated = Boolean(session?.user);
+
+	const guestItems = useGuestCartItems();
 	const totalCount = useCartCount();
 
-	const variantIds = useMemo(
-		() => items.map((item) => item.variantId),
-		[items],
+	const serverCartQuery = useCart();
+	const updateCartItemMutation = useUpdateCartItemMutation();
+	const removeCartItemMutation = useRemoveCartItemMutation();
+	const clearCartMutation = useClearCartMutation();
+
+	const guestVariantIds = useMemo(
+		() => (isAuthenticated ? [] : guestItems.map((item) => item.variantId)),
+		[guestItems, isAuthenticated],
 	);
 
 	const variantsQuery = useQuery({
-		...cartVariantsQueryOptions(variantIds),
+		...cartVariantsQueryOptions(guestVariantIds),
+		enabled: !isAuthenticated && guestVariantIds.length > 0,
 		placeholderData: keepPreviousData,
 	});
 
@@ -49,28 +79,115 @@ export function GuestCartDrawer() {
 		return map;
 	}, [variantsQuery.data]);
 
-	const subtotalIdr = useMemo(() => {
-		let sum = 0;
-		for (const item of items) {
+	const lineItems: DrawerLineItem[] = useMemo(() => {
+		if (isAuthenticated) {
+			return (serverCartQuery.data?.items ?? []).map((item) => ({
+				variantId: item.variantId,
+				quantity: item.quantity,
+				productName: item.productName,
+				productSlug: item.productSlug,
+				colorName: item.colorName,
+				sizeLabel: item.sizeLabel,
+				priceIdr: item.priceIdr,
+				availableQuantity: item.availableStock,
+				imageUrl: item.imageUrl,
+				imageAlt: `${item.productName} ${item.colorName}`,
+				isMissingFromCatalog: false,
+			}));
+		}
+
+		return guestItems.map((item) => {
 			const resolved = variantById.get(item.variantId);
-			if (resolved) {
-				sum += resolved.priceIdr * item.quantity;
+			return {
+				variantId: item.variantId,
+				quantity: item.quantity,
+				productName: resolved?.productName ?? null,
+				productSlug: resolved?.productSlug ?? null,
+				colorName: resolved?.colorName ?? null,
+				sizeLabel: resolved?.sizeLabel ?? null,
+				priceIdr: resolved?.priceIdr ?? null,
+				availableQuantity: resolved?.availableQuantity ?? null,
+				imageUrl: resolved?.imageUrl ?? null,
+				imageAlt: resolved?.imageAlt ?? null,
+				isMissingFromCatalog: variantsQuery.isSuccess && resolved === undefined,
+			};
+		});
+	}, [
+		guestItems,
+		isAuthenticated,
+		serverCartQuery.data?.items,
+		variantById,
+		variantsQuery.isSuccess,
+	]);
+
+	const subtotalIdr = useMemo(() => {
+		if (isAuthenticated) {
+			return serverCartQuery.data?.subtotalIdr ?? 0;
+		}
+		let sum = 0;
+		for (const item of lineItems) {
+			if (item.priceIdr !== null) {
+				sum += item.priceIdr * item.quantity;
 			}
 		}
 		return sum;
-	}, [items, variantById]);
+	}, [isAuthenticated, lineItems, serverCartQuery.data?.subtotalIdr]);
 
-	const hasResolvedPrices =
-		items.length > 0 && items.some((item) => variantById.has(item.variantId));
+	const hasResolvedPrices = isAuthenticated
+		? lineItems.length > 0
+		: lineItems.some((item) => item.priceIdr !== null);
 
 	const hasStockIssue = useMemo(() => {
-		if (!variantsQuery.isSuccess) return false;
-		return items.some((item) => {
-			const resolved = variantById.get(item.variantId);
-			if (!resolved) return true;
-			return resolved.availableQuantity < item.quantity;
+		if (!isAuthenticated && !variantsQuery.isSuccess) return false;
+		return lineItems.some((item) => {
+			if (item.isMissingFromCatalog || item.availableQuantity === null) {
+				return true;
+			}
+			return item.availableQuantity < item.quantity;
 		});
-	}, [items, variantById, variantsQuery.isSuccess]);
+	}, [isAuthenticated, lineItems, variantsQuery.isSuccess]);
+
+	const isMutatingCart =
+		updateCartItemMutation.isPending ||
+		removeCartItemMutation.isPending ||
+		clearCartMutation.isPending;
+
+	const handleQuantityDelta = (item: DrawerLineItem, delta: number) => {
+		if (isAuthenticated) {
+			const nextQuantity = item.quantity + delta;
+			if (nextQuantity <= 0) {
+				removeCartItemMutation.mutate(item.variantId);
+				return;
+			}
+			updateCartItemMutation.mutate({
+				variantId: item.variantId,
+				quantity: nextQuantity,
+			});
+			return;
+		}
+
+		guestCartActions.updateItemQuantity(
+			item.variantId,
+			delta,
+			item.availableQuantity ?? undefined,
+		);
+	};
+
+	const handleRemoveItem = (variantId: string) => {
+		if (isAuthenticated) {
+			removeCartItemMutation.mutate(variantId);
+			return;
+		}
+		guestCartActions.removeItem(variantId);
+	};
+
+	const handleClearBag = () => {
+		if (isAuthenticated) {
+			clearCartMutation.mutate();
+			return;
+		}
+		guestCartActions.clearCart();
+	};
 
 	return (
 		<Sheet open={open} onOpenChange={uiActions.setCartDrawerOpen}>
@@ -81,9 +198,11 @@ export function GuestCartDrawer() {
 							<div className="pr-10">
 								<SheetTitle>Shopping Bag ({totalCount})</SheetTitle>
 								<SheetDescription className="mt-1">
-									{items.length === 0
-										? "Guest bag saved locally in this browser."
-										: variantsQuery.isError
+									{lineItems.length === 0
+										? isAuthenticated
+											? "Your Noctura shopping bag is saved to your account."
+											: "Guest bag saved locally in this browser."
+										: !isAuthenticated && variantsQuery.isError
 											? "Offline mode — quantities remain editable locally."
 											: "Live IDR pricing & stock verified from Noctura catalog."}
 								</SheetDescription>
@@ -91,20 +210,22 @@ export function GuestCartDrawer() {
 						</div>
 
 						<div className="flex-1 overflow-y-auto px-6 py-5">
-							{variantsQuery.isError && items.length > 0 && (
-								<div
-									role="status"
-									className="mb-4 flex items-start gap-2.5 border border-border bg-secondary/40 px-3.5 py-2.5 text-xs text-muted-foreground"
-								>
-									<WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0 stroke-[1.5]" />
-									<span>
-										Unable to verify live IDR prices right now. You can still
-										adjust quantities or remove items offline.
-									</span>
-								</div>
-							)}
+							{!isAuthenticated &&
+								variantsQuery.isError &&
+								lineItems.length > 0 && (
+									<div
+										role="status"
+										className="mb-4 flex items-start gap-2.5 border border-border bg-secondary/40 px-3.5 py-2.5 text-xs text-muted-foreground"
+									>
+										<WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0 stroke-[1.5]" />
+										<span>
+											Unable to verify live IDR prices right now. You can still
+											adjust quantities or remove items offline.
+										</span>
+									</div>
+								)}
 
-							{items.length === 0 ? (
+							{lineItems.length === 0 ? (
 								<div className="flex h-full min-h-65 flex-col items-center justify-center space-y-4 text-center">
 									<p className="font-display text-base font-medium text-foreground">
 										Your shopping bag is empty
@@ -125,19 +246,15 @@ export function GuestCartDrawer() {
 							) : (
 								<ul className="divide-y divide-border">
 									<AnimatePresence initial={false}>
-										{items.map((item) => {
-											const resolved = variantById.get(item.variantId);
-											const thumbnailUrl = resolved?.imageUrl
-												? buildFashionImageUrl(resolved.imageUrl, {
+										{lineItems.map((item) => {
+											const thumbnailUrl = item.imageUrl
+												? buildFashionImageUrl(item.imageUrl, {
 														width: 400,
 													})
 												: "";
-											const maxStock = resolved?.availableQuantity;
 											const isOverStock =
-												resolved !== undefined &&
-												item.quantity > resolved.availableQuantity;
-											const isMissingFromCatalog =
-												variantsQuery.isSuccess && resolved === undefined;
+												item.availableQuantity !== null &&
+												item.quantity > item.availableQuantity;
 
 											return (
 												<motion.li
@@ -153,7 +270,7 @@ export function GuestCartDrawer() {
 														{thumbnailUrl ? (
 															<img
 																src={thumbnailUrl}
-																alt={resolved?.imageAlt ?? "Product thumbnail"}
+																alt={item.imageAlt ?? "Product thumbnail"}
 																referrerPolicy="no-referrer"
 																className="h-full w-full object-cover object-top"
 															/>
@@ -167,79 +284,76 @@ export function GuestCartDrawer() {
 													<div className="flex flex-1 flex-col justify-between">
 														<div className="space-y-1">
 															<div className="flex items-start justify-between gap-2">
-																{resolved ? (
+																{item.productName && item.productSlug ? (
 																	<Link
 																		to="/products/$slug"
-																		params={{ slug: resolved.productSlug }}
+																		params={{ slug: item.productSlug }}
 																		search={{
-																			color: resolved.colorName,
-																			size: resolved.sizeLabel,
+																			...(item.colorName
+																				? { color: item.colorName }
+																				: {}),
+																			...(item.sizeLabel
+																				? { size: item.sizeLabel }
+																				: {}),
 																		}}
 																		onClick={() => uiActions.closeCartDrawer()}
 																		className="font-display text-[13px] font-medium leading-snug text-foreground hover:underline underline-offset-4"
 																	>
-																		{resolved.productName}
+																		{item.productName}
 																	</Link>
 																) : (
 																	<span className="font-mono text-xs text-foreground">
-																		{isMissingFromCatalog
+																		{item.isMissingFromCatalog
 																			? "Unavailable Piece"
 																			: `Item · ${item.variantId.slice(0, 8)}`}
 																	</span>
 																)}
 
 																<span className="text-[13px] tabular-nums text-foreground whitespace-nowrap">
-																	{resolved
-																		? formatIdr(
-																				resolved.priceIdr * item.quantity,
-																			)
+																	{item.priceIdr !== null
+																		? formatIdr(item.priceIdr * item.quantity)
 																		: variantsQuery.isPending
 																			? "..."
 																			: "—"}
 																</span>
 															</div>
 
-															{resolved ? (
+															{item.colorName && item.sizeLabel ? (
 																<p className="text-xs text-muted-foreground">
-																	{resolved.colorName} · Size{" "}
-																	{resolved.sizeLabel}
+																	{item.colorName} · Size {item.sizeLabel}
 																</p>
 															) : (
 																<p className="font-mono text-[11px] text-muted-foreground">
-																	{isMissingFromCatalog
+																	{item.isMissingFromCatalog
 																		? "No longer published in catalog"
 																		: "Saved locally"}
 																</p>
 															)}
 
-															{isOverStock && resolved && (
-																<p
-																	role="status"
-																	className="flex items-center gap-1.5 pt-1 text-[11px] text-amber-700 dark:text-amber-400"
-																>
-																	<AlertCircle className="h-3 w-3 shrink-0" />
-																	<span>
-																		{resolved.availableQuantity === 0
-																			? "Out of stock"
-																			: `Only ${resolved.availableQuantity} available`}
-																	</span>
-																</p>
-															)}
+															{isOverStock &&
+																item.availableQuantity !== null && (
+																	<p
+																		role="status"
+																		className="flex items-center gap-1.5 pt-1 text-[11px] text-amber-700 dark:text-amber-400"
+																	>
+																		<AlertCircle className="h-3 w-3 shrink-0" />
+																		<span>
+																			{item.availableQuantity === 0
+																				? "Out of stock"
+																				: `Only ${item.availableQuantity} available`}
+																		</span>
+																	</p>
+																)}
 														</div>
 
 														<div className="flex items-center justify-between pt-3">
 															<div className="inline-flex items-center border border-border">
 																<button
 																	type="button"
-																	onClick={() =>
-																		guestCartActions.updateItemQuantity(
-																			item.variantId,
-																			-1,
-																			maxStock,
-																		)
-																	}
-																	aria-label={`Decrease quantity of ${resolved?.productName ?? item.variantId}`}
-																	className="inline-flex h-8 w-8 items-center justify-center text-foreground transition-colors hover:bg-secondary"
+																	disabled={isMutatingCart}
+																	onClick={() => handleQuantityDelta(item, -1)}
+																	aria-label={`Decrease quantity of ${item.productName ?? item.variantId}`}
+																	className="inline-flex h-8 w-8 items-center justify-center text-foreground transition-colors hover:bg-secondary disabled:opacity-40"
 																>
 																	<Minus className="h-3 w-3 stroke-[1.5]" />
 																</button>
@@ -249,17 +363,12 @@ export function GuestCartDrawer() {
 																<button
 																	type="button"
 																	disabled={
-																		resolved !== undefined &&
-																		item.quantity >= resolved.availableQuantity
+																		isMutatingCart ||
+																		(item.availableQuantity !== null &&
+																			item.quantity >= item.availableQuantity)
 																	}
-																	onClick={() =>
-																		guestCartActions.updateItemQuantity(
-																			item.variantId,
-																			1,
-																			maxStock,
-																		)
-																	}
-																	aria-label={`Increase quantity of ${resolved?.productName ?? item.variantId}`}
+																	onClick={() => handleQuantityDelta(item, 1)}
+																	aria-label={`Increase quantity of ${item.productName ?? item.variantId}`}
 																	className="inline-flex h-8 w-8 items-center justify-center text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
 																>
 																	<Plus className="h-3 w-3 stroke-[1.5]" />
@@ -268,11 +377,10 @@ export function GuestCartDrawer() {
 
 															<button
 																type="button"
-																onClick={() =>
-																	guestCartActions.removeItem(item.variantId)
-																}
-																aria-label={`Remove ${resolved?.productName ?? item.variantId}`}
-																className="inline-flex h-8 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+																disabled={isMutatingCart}
+																onClick={() => handleRemoveItem(item.variantId)}
+																aria-label={`Remove ${item.productName ?? item.variantId}`}
+																className="inline-flex h-8 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
 															>
 																<Trash2 className="h-3.5 w-3.5 stroke-[1.5]" />
 																<span>Remove</span>
@@ -287,15 +395,16 @@ export function GuestCartDrawer() {
 							)}
 						</div>
 
-						{items.length > 0 && (
+						{lineItems.length > 0 && (
 							<div className="space-y-4 border-t border-border bg-background px-6 py-5">
 								<div className="space-y-2 text-[13px]">
 									<div className="flex items-center justify-between text-muted-foreground">
 										<span>Items ({totalCount})</span>
 										<button
 											type="button"
-											onClick={() => guestCartActions.clearCart()}
-											className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground underline underline-offset-4 hover:text-foreground"
+											disabled={isMutatingCart}
+											onClick={handleClearBag}
+											className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-40"
 										>
 											Clear Bag
 										</button>
@@ -312,20 +421,36 @@ export function GuestCartDrawer() {
 									</div>
 								</div>
 
-								<Button
-									asChild
-									className="h-12 w-full text-[13px] tracking-[0.06em] uppercase"
-									disabled={hasStockIssue}
-								>
-									<Link
-										to="/auth/login"
-										search={{ redirect: "/products" }}
-										onClick={() => uiActions.closeCartDrawer()}
+								{isAuthenticated ? (
+									<Button
+										asChild
+										className="h-12 w-full text-[13px] tracking-[0.06em] uppercase"
+										disabled={hasStockIssue}
 									>
-										<span>Sign In to Checkout</span>
-										<ArrowRight className="h-3.5 w-3.5 stroke-[1.75]" />
-									</Link>
-								</Button>
+										<Link
+											to="/checkout"
+											onClick={() => uiActions.closeCartDrawer()}
+										>
+											<span>Proceed to Checkout</span>
+											<ArrowRight className="h-3.5 w-3.5 stroke-[1.75]" />
+										</Link>
+									</Button>
+								) : (
+									<Button
+										asChild
+										className="h-12 w-full text-[13px] tracking-[0.06em] uppercase"
+										disabled={hasStockIssue}
+									>
+										<Link
+											to="/auth/login"
+											search={{ redirect: "/checkout" }}
+											onClick={() => uiActions.closeCartDrawer()}
+										>
+											<span>Sign In to Checkout</span>
+											<ArrowRight className="h-3.5 w-3.5 stroke-[1.75]" />
+										</Link>
+									</Button>
+								)}
 							</div>
 						)}
 					</SheetContent>

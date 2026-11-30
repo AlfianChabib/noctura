@@ -12,6 +12,11 @@ export interface CartServiceDeps {
 export interface CartService {
 	getOrCreateUserCart(userId: string): Promise<string>;
 	getUserCart(userId: string): Promise<UserCartResponse>;
+	addCartItem(
+		userId: string,
+		variantId: string,
+		quantity: number,
+	): Promise<UserCartResponse>;
 	mergeGuestCart(
 		userId: string,
 		input: CartMergeInput,

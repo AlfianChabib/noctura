@@ -24,12 +24,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getBaseUrl } from "@/lib/api-client";
+import { authClient } from "@/lib/auth-client";
 import { formatIdr } from "@/lib/format";
 import { getGenderAudienceLabel } from "@/lib/params/catalog-products";
 import {
 	resolveInitialPdpSelection,
 	validatePdpSearch,
 } from "@/lib/params/pdp-search";
+import { useAddCartItemMutation } from "@/lib/queries/cart";
 import { productBySlugQueryOptions } from "@/lib/queries/storefront-catalog";
 import { buildProductHeadMetadata } from "@/lib/seo/product-seo";
 import { guestCartActions } from "@/store/guest-cart.store";
@@ -103,6 +105,8 @@ function ProductDetailPage() {
 	const navigate = Route.useNavigate();
 
 	const { data: product } = useSuspenseQuery(productBySlugQueryOptions(slug));
+	const { data: session } = authClient.useSession();
+	const addCartItemMutation = useAddCartItemMutation();
 
 	const [headerSearch, setHeaderSearch] = useState("");
 	const sizeGuideOpen = useUiStore((s) => s.isSizeGuideOpen);
@@ -210,7 +214,7 @@ function ProductDetailPage() {
 		});
 	};
 
-	const handleAddToBag = () => {
+	const handleAddToBag = async () => {
 		if (!selectedSize || !activeVariant) {
 			setSizeError(true);
 			return;
@@ -220,6 +224,26 @@ function ProductDetailPage() {
 		}
 		setSizeError(false);
 		setBagLimitNotice(null);
+
+		if (session?.user) {
+			try {
+				await addCartItemMutation.mutateAsync({
+					variantId: activeVariant.id,
+					quantity: 1,
+				});
+				setAddedVariantSku(activeVariant.sku);
+				uiActions.openCartDrawer();
+			} catch (err) {
+				setBagLimitNotice(
+					err instanceof Error
+						? err.message
+						: `Maximum available stock (${activeVariant.availableQuantity}) is already in your bag.`,
+				);
+				uiActions.openCartDrawer();
+			}
+			return;
+		}
+
 		const added = guestCartActions.addItem(
 			activeVariant.id,
 			1,

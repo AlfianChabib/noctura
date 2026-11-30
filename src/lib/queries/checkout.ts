@@ -19,6 +19,8 @@ export class CheckoutApiError extends Error {
 	readonly status: number;
 	readonly code?: string;
 	readonly insufficientVariants?: InsufficientStockVariant[];
+	readonly orderId?: string;
+	readonly orderNumber?: string;
 
 	constructor(
 		message: string,
@@ -26,6 +28,8 @@ export class CheckoutApiError extends Error {
 		options?: {
 			code?: string;
 			insufficientVariants?: InsufficientStockVariant[];
+			orderId?: string;
+			orderNumber?: string;
 		},
 	) {
 		super(message);
@@ -33,6 +37,8 @@ export class CheckoutApiError extends Error {
 		this.status = status;
 		this.code = options?.code;
 		this.insufficientVariants = options?.insufficientVariants;
+		this.orderId = options?.orderId;
+		this.orderNumber = options?.orderNumber;
 	}
 }
 
@@ -54,6 +60,8 @@ async function parseCheckoutApiError(
 					code?: string;
 					details?: {
 						insufficientVariants?: InsufficientStockVariant[];
+						orderId?: string;
+						orderNumber?: string;
 					};
 			  };
 	} | null;
@@ -71,6 +79,8 @@ async function parseCheckoutApiError(
 	return new CheckoutApiError(message, res.status, {
 		code: nestedError?.code,
 		insufficientVariants: nestedError?.details?.insufficientVariants,
+		orderId: nestedError?.details?.orderId,
+		orderNumber: nestedError?.details?.orderNumber,
 	});
 }
 

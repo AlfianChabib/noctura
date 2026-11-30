@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { formatIdr } from "@/lib/format";
 import { buildFashionImageUrl, buildFashionLqipUrl } from "@/lib/imagekit";
+import { useAddCartItemMutation } from "@/lib/queries/cart";
 import {
 	useToggleWishlistMutation,
 	wishlistQueryOptions,
@@ -21,7 +22,6 @@ import type {
 	WishlistItem,
 	WishlistVariantOption,
 } from "@/shared/types/wishlist";
-import { guestCartActions } from "@/store/guest-cart.store";
 import { toastActions } from "@/store/toast.store";
 import { uiActions } from "@/store/ui.store";
 
@@ -52,6 +52,7 @@ function WishlistProductCard({ item }: { item: WishlistItem }) {
 		string | undefined
 	>(undefined);
 	const toggleMutation = useToggleWishlistMutation();
+	const addCartItemMutation = useAddCartItemMutation();
 
 	const activeVariant = useMemo(
 		() => resolveDefaultVariant(item, selectedVariantByProduct),
@@ -84,7 +85,7 @@ function WishlistProductCard({ item }: { item: WishlistItem }) {
 		(activeVariant?.availableQuantity ?? 0) > 0 &&
 		item.product.inStock;
 
-	const handleMoveToBag = () => {
+	const handleMoveToBag = async () => {
 		if (!activeVariant || activeVariant.availableQuantity <= 0) {
 			toastActions.error(
 				"Select an available size",
@@ -93,16 +94,17 @@ function WishlistProductCard({ item }: { item: WishlistItem }) {
 			return;
 		}
 
-		const added = guestCartActions.addItem(
-			activeVariant.id,
-			1,
-			activeVariant.availableQuantity,
-		);
-
-		if (!added) {
+		try {
+			await addCartItemMutation.mutateAsync({
+				variantId: activeVariant.id,
+				quantity: 1,
+			});
+		} catch (err) {
 			toastActions.error(
 				"Bag stock limit reached",
-				`Maximum available stock (${activeVariant.availableQuantity}) for ${activeVariant.sku} is already in your bag.`,
+				err instanceof Error
+					? err.message
+					: `Maximum available stock (${activeVariant.availableQuantity}) for ${activeVariant.sku} is already in your bag.`,
 			);
 			uiActions.openCartDrawer();
 			return;

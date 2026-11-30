@@ -89,6 +89,7 @@ export function createShippingService(
 				headers,
 				signal: init.signal ?? AbortSignal.timeout(RAJAONGKIR_TIMEOUT_MS),
 			});
+			console.log(response, "rajaongkir response");
 		} catch (error) {
 			const isTimeout =
 				error instanceof Error &&

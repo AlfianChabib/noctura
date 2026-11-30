@@ -13,6 +13,7 @@ export interface TextareaFieldProps {
 	disabled?: boolean;
 	readOnly?: boolean;
 	className?: string;
+	labelClassName?: string;
 	textareaClassName?: string;
 }
 
@@ -25,6 +26,7 @@ export function TextareaField({
 	disabled,
 	readOnly,
 	className,
+	labelClassName,
 	textareaClassName,
 }: TextareaFieldProps) {
 	const generatedId = useId();
@@ -39,6 +41,7 @@ export function TextareaField({
 			description={description}
 			error={error}
 			className={className}
+			labelClassName={labelClassName}
 		>
 			<Textarea
 				id={textareaId}

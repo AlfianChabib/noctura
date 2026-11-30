@@ -1,4 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { authClient } from "@/lib/auth-client";
+import { useCart } from "@/lib/queries/cart";
 import type { GuestCartItem } from "@/shared/schemas/cart";
 import {
 	GUEST_CART_STORAGE_KEY,
@@ -19,12 +21,24 @@ const getServerCartItems = (): readonly GuestCartItem[] => EMPTY_CART_ITEMS;
 const getClientCartItems = (): readonly GuestCartItem[] =>
 	useGuestCartStore.getState().items;
 
-export function useCartCount(): number {
+export function useGuestCartCount(): number {
 	return useSyncExternalStore(
 		subscribeGuestCart,
 		getClientCartCount,
 		getServerCartCount,
 	);
+}
+
+export function useCartCount(): number {
+	const guestCount = useGuestCartCount();
+	const { data: session } = authClient.useSession();
+	const cartQuery = useCart();
+
+	if (session?.user) {
+		return (cartQuery.data?.totalItems ?? 0) + guestCount;
+	}
+
+	return guestCount;
 }
 
 export function useGuestCartItems(): readonly GuestCartItem[] {

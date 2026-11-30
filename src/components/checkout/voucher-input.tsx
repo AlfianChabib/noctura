@@ -233,7 +233,7 @@ export function VoucherInput({
 							{!errorMessage && appliedVoucher && (
 								<div className="flex items-center justify-between border border-border bg-secondary/40 px-3 py-2 text-xs">
 									<div className="flex items-center gap-2">
-										<Check className="h-3.5 w-3.5 text-emerald-600" />
+										<Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
 										<span className="font-mono font-medium">
 											{appliedVoucher.code}
 										</span>
@@ -248,7 +248,7 @@ export function VoucherInput({
 													: "Potongan Nominal"}
 										</Badge>
 									</div>
-									<span className="font-mono font-medium text-emerald-700">
+									<span className="font-mono font-medium text-emerald-700 dark:text-emerald-400">
 										-{formatIdr(appliedVoucher.discountIdr)}
 									</span>
 								</div>
