@@ -13,7 +13,7 @@ import {
 	Truck,
 } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
 import { useMidtransSnap } from "@/hooks/use-midtrans-snap";
 import { formatIdr } from "@/lib/format";
@@ -44,35 +44,6 @@ export const Route = createFileRoute("/_authenticated/orders/$orderId/success")(
 		component: OrderSuccessPage,
 	},
 );
-
-function resolveOrderStatusBadgeVariant(orderStatus: string) {
-	switch (orderStatus) {
-		case "paid":
-		case "packing":
-		case "shipped":
-		case "delivered":
-		case "completed":
-		case "cancelled":
-		case "returned":
-		case "pending_payment":
-			return orderStatus;
-		default:
-			return "outline" as const;
-	}
-}
-
-function formatOrderStatusLabel(orderStatus: string, paymentStatus: string) {
-	if (orderStatus === "paid" || paymentStatus === "paid") {
-		return "Pembayaran Lunas";
-	}
-	if (orderStatus === "pending_payment") {
-		return "Menunggu Pembayaran";
-	}
-	if (orderStatus === "cancelled") {
-		return "Dibatalkan";
-	}
-	return orderStatus.replace(/_/g, " ");
-}
 
 function OrderSuccessPage() {
 	const { orderId } = Route.useParams();
@@ -196,20 +167,13 @@ function OrderSuccessPage() {
 						</div>
 					</div>
 
-					<Badge
-						variant={resolveOrderStatusBadgeVariant(
+					<OrderStatusBadge
+						orderStatus={
 							isPaid && order.orderStatus === "pending_payment"
 								? "paid"
-								: order.orderStatus,
-						)}
-					>
-						{formatOrderStatusLabel(
-							isPaid && order.orderStatus === "pending_payment"
-								? "paid"
-								: order.orderStatus,
-							isPaid ? "paid" : order.paymentStatus,
-						)}
-					</Badge>
+								: order.orderStatus
+						}
+					/>
 				</div>
 
 				<div className="grid gap-4 sm:grid-cols-3 text-xs">
@@ -414,13 +378,24 @@ function OrderSuccessPage() {
 			</div>
 
 			<div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-				<Button
-					asChild
-					variant="outline"
-					className="rounded-none text-xs uppercase tracking-wider"
-				>
-					<Link to="/account">Kembali ke Akun</Link>
-				</Button>
+				<div className="flex flex-wrap items-center gap-2.5">
+					<Button
+						asChild
+						variant="outline"
+						className="rounded-none text-xs uppercase tracking-wider"
+					>
+						<Link to="/orders">Daftar Pesanan</Link>
+					</Button>
+					<Button
+						asChild
+						variant="outline"
+						className="rounded-none text-xs uppercase tracking-wider"
+					>
+						<Link to="/orders/$id" params={{ id: order.id }}>
+							Lihat Rincian &amp; Invoice
+						</Link>
+					</Button>
+				</div>
 
 				<Button
 					asChild

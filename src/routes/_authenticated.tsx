@@ -5,7 +5,13 @@ import {
 	redirect,
 	useRouteContext,
 } from "@tanstack/react-router";
-import { Heart, LogOut, ShoppingBag, User as UserIcon } from "lucide-react";
+import {
+	Heart,
+	LogOut,
+	Package,
+	ShoppingBag,
+	User as UserIcon,
+} from "lucide-react";
 import { GuestCartDrawer } from "@/components/catalog/cart-drawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,9 +60,9 @@ function AuthenticatedLayout() {
 	};
 
 	return (
-		<div className="min-h-screen flex flex-col bg-background text-foreground">
+		<div className="min-h-screen flex flex-col bg-background text-foreground print:min-h-0 print:bg-white print:text-black">
 			{/* Top Account Navigation */}
-			<header className="border-b border-border bg-background/95 backdrop-blur sticky top-0 z-40">
+			<header className="border-b border-border bg-background/95 backdrop-blur sticky top-0 z-40 print:hidden">
 				<div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
 					<div className="flex items-center gap-8">
 						<Link
@@ -75,12 +81,20 @@ function AuthenticatedLayout() {
 								Storefront
 							</Link>
 							<Link
+								to="/orders"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
+							>
+								<Package className="h-3.5 w-3.5" />
+								Orders
+							</Link>
+							<Link
 								to="/wishlist"
 								activeProps={{ className: "text-foreground font-medium" }}
 								className="hover:text-foreground transition-colors flex items-center gap-1.5"
 							>
 								<Heart className="h-3.5 w-3.5" />
-								<span>
+								<span className="text-nowrap">
 									Wishlist{wishlistCount > 0 ? ` (${wishlistCount})` : ""}
 								</span>
 							</Link>
@@ -134,12 +148,12 @@ function AuthenticatedLayout() {
 			</header>
 
 			{/* Main Protected Content */}
-			<main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+			<main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-12 print:max-w-none print:p-0">
 				<Outlet />
 			</main>
 
 			{/* Footer */}
-			<footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
+			<footer className="border-t border-border py-8 text-center text-xs text-muted-foreground print:hidden">
 				<div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
 					<p className="tracking-widest uppercase">
 						NOCTURA © {new Date().getFullYear()} — Client Portal
@@ -147,6 +161,9 @@ function AuthenticatedLayout() {
 					<div className="flex gap-6 text-[11px] tracking-wider uppercase">
 						<Link to="/products" search={{}} className="hover:underline">
 							Back to Storefront
+						</Link>
+						<Link to="/orders" className="hover:underline">
+							My Orders
 						</Link>
 						<Link to="/wishlist" className="hover:underline">
 							Saved Wishlist
@@ -160,7 +177,9 @@ function AuthenticatedLayout() {
 					</div>
 				</div>
 			</footer>
-			<GuestCartDrawer />
+			<div className="print:hidden">
+				<GuestCartDrawer />
+			</div>
 		</div>
 	);
 }

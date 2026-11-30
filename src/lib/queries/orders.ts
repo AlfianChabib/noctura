@@ -1,13 +1,26 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	queryOptions,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { useCallback } from "react";
 import {
 	getApiErrorMessage,
 	getIsomorphicApi,
 } from "@/lib/queries/isomorphic-api";
-import type { CheckoutOrderResponse } from "@/shared/schemas/checkout";
+import type {
+	CustomerOrdersListResponse,
+	OrderDetailResponse,
+	OrderListQuery,
+} from "@/shared/schemas/orders";
 
 export const orderKeys = {
 	all: ["orders"] as const,
-	detail: (orderId: string) => [...orderKeys.all, "detail", orderId] as const,
+	lists: () => [...orderKeys.all, "list"] as const,
+	list: (filter: OrderListQuery) => [...orderKeys.lists(), filter] as const,
+	details: () => [...orderKeys.all, "detail"] as const,
+	detail: (orderId: string) => [...orderKeys.details(), orderId] as const,
 };
 
 export class OrderApiError extends Error {
@@ -20,8 +33,41 @@ export class OrderApiError extends Error {
 	}
 }
 
-export interface OrderDetailResponse {
-	order: CheckoutOrderResponse;
+export type { CustomerOrdersListResponse, OrderDetailResponse };
+
+function toOrdersQueryParams(filter: OrderListQuery) {
+	return {
+		status: filter.status,
+		page: String(filter.page),
+		limit: String(filter.limit),
+	};
+}
+
+export const ordersListQueryOptions = (filter: OrderListQuery) =>
+	queryOptions({
+		queryKey: orderKeys.list(filter),
+		staleTime: 1000 * 15,
+		queryFn: async (): Promise<CustomerOrdersListResponse> => {
+			const client = await getIsomorphicApi();
+			const res = await client.orders.$get({
+				query: toOrdersQueryParams(filter),
+			});
+			if (!res.ok) {
+				const message = await getApiErrorMessage(
+					res,
+					"Gagal memuat daftar pesanan.",
+				);
+				throw new OrderApiError(message, res.status);
+			}
+			return (await res.json()) as CustomerOrdersListResponse;
+		},
+	});
+
+export function useOrdersListQuery(filter: OrderListQuery) {
+	return useQuery({
+		...ordersListQueryOptions(filter),
+		placeholderData: keepPreviousData,
+	});
 }
 
 export const orderDetailQueryOptions = (orderId: string) =>
@@ -47,4 +93,28 @@ export const orderDetailQueryOptions = (orderId: string) =>
 
 export function useOrderDetailQuery(orderId: string) {
 	return useQuery(orderDetailQueryOptions(orderId));
+}
+
+export function useOrderPrefetchers() {
+	const queryClient = useQueryClient();
+
+	const prefetchOrdersPage = useCallback(
+		(filter: OrderListQuery) => {
+			void queryClient.prefetchQuery(ordersListQueryOptions(filter));
+		},
+		[queryClient],
+	);
+
+	const prefetchOrderDetail = useCallback(
+		(orderId: string) => {
+			if (!orderId) return;
+			void queryClient.prefetchQuery(orderDetailQueryOptions(orderId));
+		},
+		[queryClient],
+	);
+
+	return {
+		prefetchOrdersPage,
+		prefetchOrderDetail,
+	};
 }

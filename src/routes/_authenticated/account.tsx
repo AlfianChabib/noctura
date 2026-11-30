@@ -1,5 +1,12 @@
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
-import { Calendar, Heart, Mail, ShieldCheck, UserCheck } from "lucide-react";
+import {
+	Calendar,
+	Heart,
+	Mail,
+	Package,
+	ShieldCheck,
+	UserCheck,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,12 +38,20 @@ function AccountPage() {
 						security settings.
 					</p>
 				</div>
-				<Button asChild variant="outline" size="sm">
-					<Link to="/wishlist">
-						<Heart className="h-3.5 w-3.5 stroke-[1.5]" />
-						<span>View Wishlist</span>
-					</Link>
-				</Button>
+				<div className="flex flex-wrap gap-2">
+					<Button asChild variant="outline" size="sm">
+						<Link to="/orders">
+							<Package className="h-3.5 w-3.5 stroke-[1.5]" />
+							<span>My Orders</span>
+						</Link>
+					</Button>
+					<Button asChild variant="outline" size="sm">
+						<Link to="/wishlist">
+							<Heart className="h-3.5 w-3.5 stroke-[1.5]" />
+							<span>View Wishlist</span>
+						</Link>
+					</Button>
+				</div>
 			</div>
 
 			<div className="grid gap-6 md:grid-cols-2">

@@ -194,6 +194,8 @@ export interface CheckoutOrderItemResponse {
 		widthCm: number;
 		heightCm: number;
 	};
+	imageUrl?: string | null;
+	productSlug?: string | null;
 }
 
 export interface CheckoutShipmentResponse {
@@ -215,6 +217,9 @@ export interface CheckoutShipmentResponse {
 	volumetricWeightGrams: number;
 	chargeableWeightGrams: number;
 	shippingCostIdr: number;
+	awbNumber?: string | null;
+	shippedAt?: string | null;
+	deliveredAt?: string | null;
 }
 
 export interface CheckoutPaymentResponse {
@@ -225,6 +230,10 @@ export interface CheckoutPaymentResponse {
 	grossAmountIdr: number;
 	midtransStatus: string;
 	expiresAt: string;
+	paymentType?: string | null;
+	acquiringBank?: string | null;
+	vaNumber?: string | null;
+	settledAt?: string | null;
 }
 
 export interface CheckoutOrderResponse {
@@ -244,6 +253,10 @@ export interface CheckoutOrderResponse {
 	shippingAddressSnapshot: ShippingAddressSnapshot;
 	customerNotes: string | null;
 	reservedUntil: string;
+	paidAt?: string | null;
+	completedAt?: string | null;
+	cancelledAt?: string | null;
+	cancelReason?: string | null;
 	createdAt: string;
 	items: CheckoutOrderItemResponse[];
 	shipment: CheckoutShipmentResponse;

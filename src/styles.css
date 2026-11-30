@@ -106,3 +106,24 @@
     scroll-behavior: auto !important;
   }
 }
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+  }
+}

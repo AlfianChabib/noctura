@@ -346,6 +346,27 @@ test("TASK-308: POST /api/cart/items and GET /api/orders/:id validate payloads a
 			"/api/orders",
 			createOrdersRoute({
 				service: {
+					async listCustomerOrders() {
+						return {
+							items: [sampleOrder],
+							pagination: {
+								page: 1,
+								limit: 10,
+								total: 1,
+								totalPages: 1,
+								hasNextPage: false,
+								hasPrevPage: false,
+							},
+							tabCounts: {
+								all: 1,
+								pending_payment: 0,
+								processing: 1,
+								shipped: 0,
+								completed: 0,
+								cancelled: 0,
+							},
+						};
+					},
 					async getCustomerOrderById(_userId, id) {
 						if (id !== orderId) {
 							throw new HTTPException(404, {

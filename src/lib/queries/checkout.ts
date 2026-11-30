@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { cartKeys } from "@/lib/queries/cart";
+import { orderKeys } from "@/lib/queries/orders";
 import type {
 	CheckoutInput,
 	CheckoutResponse,
@@ -114,6 +115,7 @@ export function useCheckoutMutation() {
 			submitCheckoutApi(variables),
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: cartKeys.all });
+			void queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
 		},
 	});
 }

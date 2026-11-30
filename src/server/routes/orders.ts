@@ -1,5 +1,8 @@
 import { Hono, type MiddlewareHandler } from "hono";
-import { retryPaymentParamsSchema } from "@/shared/schemas/payment";
+import {
+	orderIdParamsSchema,
+	orderListQuerySchema,
+} from "@/shared/schemas/orders";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
 import { type OrderService, orderService } from "../services/order.service";
@@ -15,7 +18,13 @@ export function createOrdersRoute({
 }: OrdersRouteOptions = {}) {
 	return new Hono<AuthEnv>()
 		.use("*", authMiddleware)
-		.get("/:id", zodValidator("param", retryPaymentParamsSchema), async (c) => {
+		.get("/", zodValidator("query", orderListQuerySchema), async (c) => {
+			const user = c.get("user");
+			const query = c.req.valid("query");
+			const result = await service.listCustomerOrders(user.id, query);
+			return c.json(result, 200);
+		})
+		.get("/:id", zodValidator("param", orderIdParamsSchema), async (c) => {
 			const user = c.get("user");
 			const { id } = c.req.valid("param");
 			const result = await service.getCustomerOrderById(user.id, id);
