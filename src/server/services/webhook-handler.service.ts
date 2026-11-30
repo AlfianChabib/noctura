@@ -1,9 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { productVariants, stockMovements } from "@/db/schema/catalog";
 import { payments, paymentWebhookLogs } from "@/db/schema/logistics";
-import { orderItems, orders, vouchers } from "@/db/schema/orders";
+import { orders } from "@/db/schema/orders";
 import { env } from "@/env";
 import type { DatabaseTransaction } from "@/server/types/common";
 import type {
@@ -17,6 +16,10 @@ import type {
 	MidtransWebhookResponse,
 	WebhookHandlingAction,
 } from "@/shared/schemas/payment";
+import {
+	commitOrderStockReservation,
+	releaseOrderStockBatch,
+} from "../lib/order-stock-mutations";
 import { ApiDomainError } from "../middleware/error-handler";
 
 const SHA512_HEX_REGEX = /^[0-9a-f]{128}$/i;
@@ -43,7 +46,6 @@ const FINALIZED_ORDER_STATUSES = new Set([
 ]);
 
 type PaymentRow = typeof payments.$inferSelect;
-type OrderRow = typeof orders.$inferSelect;
 type MidtransDbStatus = PaymentRow["midtransStatus"];
 
 function defaultGetSignatureKeys(): MidtransSignatureKeysConfig {
@@ -204,115 +206,6 @@ function resolveCancellationReason(status: string): string {
 			return "Payment cancelled (Midtrans webhook)";
 		default:
 			return "Payment failed (Midtrans webhook)";
-	}
-}
-
-async function lockOrderVariantsForStockMutation(
-	tx: DatabaseTransaction,
-	orderId: string,
-) {
-	const items = await tx
-		.select()
-		.from(orderItems)
-		.where(eq(orderItems.orderId, orderId));
-
-	if (items.length === 0) {
-		return [];
-	}
-
-	const sortedVariantIds = Array.from(
-		new Set(items.map((item) => item.variantId)),
-	).sort();
-
-	await tx
-		.select({ id: productVariants.id })
-		.from(productVariants)
-		.where(inArray(productVariants.id, sortedVariantIds))
-		.orderBy(asc(productVariants.id))
-		.for("update");
-
-	return items;
-}
-
-async function commitOrderStock(
-	tx: DatabaseTransaction,
-	params: {
-		order: OrderRow;
-		referenceTime: Date;
-	},
-): Promise<void> {
-	const items = await lockOrderVariantsForStockMutation(tx, params.order.id);
-	if (items.length === 0) {
-		return;
-	}
-
-	for (const item of items) {
-		await tx
-			.update(productVariants)
-			.set({
-				stockQuantity: sql`${productVariants.stockQuantity} - ${item.quantity}`,
-				reservedQuantity: sql`${productVariants.reservedQuantity} - ${item.quantity}`,
-				updatedAt: params.referenceTime,
-			})
-			.where(eq(productVariants.id, item.variantId));
-	}
-
-	await tx.insert(stockMovements).values(
-		items.map((item) => ({
-			variantId: item.variantId,
-			movementType: "commit" as const,
-			quantityDelta: -item.quantity,
-			referenceType: "order",
-			referenceId: params.order.id,
-			actorId: params.order.userId,
-			notes: `Committed on settlement (${params.order.orderNumber})`,
-			createdAt: params.referenceTime,
-		})),
-	);
-}
-
-async function releaseOrderStock(
-	tx: DatabaseTransaction,
-	params: {
-		order: OrderRow;
-		referenceTime: Date;
-		reason: string;
-	},
-): Promise<void> {
-	const items = await lockOrderVariantsForStockMutation(tx, params.order.id);
-	if (items.length > 0) {
-		for (const item of items) {
-			await tx
-				.update(productVariants)
-				.set({
-					reservedQuantity: sql`${productVariants.reservedQuantity} - ${item.quantity}`,
-					updatedAt: params.referenceTime,
-				})
-				.where(eq(productVariants.id, item.variantId));
-		}
-
-		await tx.insert(stockMovements).values(
-			items.map((item) => ({
-				variantId: item.variantId,
-				movementType: "release" as const,
-				quantityDelta: item.quantity,
-				referenceType: "order",
-				referenceId: params.order.id,
-				actorId: params.order.userId,
-				notes: `${params.reason} (${params.order.orderNumber})`,
-				createdAt: params.referenceTime,
-			})),
-		);
-	}
-
-	if (params.order.voucherId) {
-		await tx
-			.update(vouchers)
-			.set({
-				usedCount: sql`GREATEST(0, ${vouchers.usedCount} - 1)`,
-				updatedAt: params.referenceTime,
-			})
-			.where(eq(vouchers.id, params.order.voucherId));
 	}
 }
 
@@ -538,7 +431,10 @@ export function createWebhookHandlerService(
 					if (FINALIZED_ORDER_STATUSES.has(orderRow.orderStatus)) {
 						action = "ignored_out_of_order";
 					} else {
-						await commitOrderStock(tx, { order: orderRow, referenceTime });
+						await commitOrderStockReservation(tx, {
+							order: orderRow,
+							referenceTime,
+						});
 
 						await tx
 							.update(payments)
@@ -619,11 +515,17 @@ export function createWebhookHandlerService(
 							: "payment_attempt_closed";
 					} else {
 						const cancelReason = resolveCancellationReason(targetPaymentStatus);
-						await releaseOrderStock(tx, {
-							order: orderRow,
-							referenceTime,
-							reason: cancelReason,
-						});
+						await releaseOrderStockBatch(
+							tx,
+							[
+								{
+									order: orderRow,
+									notes: `${cancelReason} (${orderRow.orderNumber})`,
+									actorId: orderRow.userId,
+								},
+							],
+							{ referenceTime },
+						);
 
 						await tx
 							.update(orders)

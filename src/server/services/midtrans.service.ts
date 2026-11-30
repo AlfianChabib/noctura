@@ -9,6 +9,7 @@ import type {
 	SnapPaymentResult,
 } from "@/server/types/checkout";
 import type {
+	MidtransCancelResult,
 	MidtransConfig,
 	MidtransService,
 	MidtransServiceDeps,
@@ -20,6 +21,7 @@ import {
 	MIDTRANS_ITEM_ID_MAX_LENGTH,
 	MIDTRANS_ITEM_NAME_MAX_LENGTH,
 	MIDTRANS_ORDER_ID_MAX_LENGTH,
+	midtransCancelApiResponseSchema,
 	midtransErrorResponseSchema,
 	midtransSnapApiResponseSchema,
 	type RetryPaymentResponse,
@@ -34,6 +36,10 @@ export const MIDTRANS_SANDBOX_SNAP_API_URL =
 	"https://app.sandbox.midtrans.com/snap/v1/transactions";
 export const MIDTRANS_PRODUCTION_SNAP_API_URL =
 	"https://app.midtrans.com/snap/v1/transactions";
+export const MIDTRANS_SANDBOX_CORE_API_BASE_URL =
+	"https://api.sandbox.midtrans.com/v2";
+export const MIDTRANS_PRODUCTION_CORE_API_BASE_URL =
+	"https://api.midtrans.com/v2";
 export const MIDTRANS_TIMEOUT_MS = 10_000;
 
 const RESERVED_ITEM_IDS = new Set(["SHIPPING", "DISCOUNT"]);
@@ -57,6 +63,18 @@ export function resolveMidtransSnapApiUrl(
 	return config.isProduction
 		? MIDTRANS_PRODUCTION_SNAP_API_URL
 		: MIDTRANS_SANDBOX_SNAP_API_URL;
+}
+
+export function resolveMidtransCoreApiBaseUrl(
+	config: Partial<MidtransConfig>,
+): string {
+	const overrideUrl = config.coreApiBaseUrl?.trim();
+	if (overrideUrl) {
+		return overrideUrl.replace(/\/+$/, "");
+	}
+	return config.isProduction
+		? MIDTRANS_PRODUCTION_CORE_API_BASE_URL
+		: MIDTRANS_SANDBOX_CORE_API_BASE_URL;
 }
 
 export function resolveMidtransServerKey(
@@ -515,9 +533,117 @@ export function createMidtransService(
 		};
 	}
 
+	async function cancelPaymentTransaction(
+		midtransOrderId: string,
+	): Promise<MidtransCancelResult> {
+		const normalizedOrderId = midtransOrderId.trim();
+		const config = getConfig();
+		const serverKey = config.serverKey?.trim();
+		if (!serverKey) {
+			return {
+				midtransOrderId: normalizedOrderId,
+				outcome: "failed",
+				httpStatus: null,
+				statusCode: null,
+				message:
+					"Integrasi Midtrans belum dikonfigurasi (MIDTRANS_SERVER_KEY kosong).",
+			};
+		}
+
+		const baseUrl = resolveMidtransCoreApiBaseUrl(config);
+		const cancelUrl = `${baseUrl}/${encodeURIComponent(normalizedOrderId)}/cancel`;
+
+		let response: Response;
+		try {
+			response = await fetchFn(cancelUrl, {
+				method: "POST",
+				headers: {
+					Accept: "application/json",
+					"Content-Type": "application/json",
+					Authorization: buildMidtransBasicAuthHeader(serverKey),
+				},
+				signal: AbortSignal.timeout(MIDTRANS_TIMEOUT_MS),
+			});
+		} catch (error) {
+			const isTimeout =
+				error instanceof Error &&
+				(error.name === "TimeoutError" || error.name === "AbortError");
+			return {
+				midtransOrderId: normalizedOrderId,
+				outcome: "failed",
+				httpStatus: null,
+				statusCode: null,
+				message: isTimeout
+					? "Permintaan cancel ke Midtrans API melebihi batas waktu."
+					: error instanceof Error
+						? error.message
+						: "Gagal menghubungi Midtrans Core API.",
+			};
+		}
+
+		const rawBody: unknown = await response.json().catch(() => null);
+		const parsedBody = midtransCancelApiResponseSchema.safeParse(rawBody);
+		const bodyStatusCode =
+			parsedBody.success && parsedBody.data.status_code !== undefined
+				? String(parsedBody.data.status_code).trim()
+				: null;
+		const bodyMessage =
+			(parsedBody.success ? parsedBody.data.status_message?.trim() : null) ||
+			`HTTP ${response.status}`;
+
+		if (response.status === 404 || bodyStatusCode === "404") {
+			return {
+				midtransOrderId: normalizedOrderId,
+				outcome: "not_found_on_gateway",
+				httpStatus: response.status,
+				statusCode: bodyStatusCode ?? "404",
+				message: bodyMessage,
+				rawResponse: rawBody,
+			};
+		}
+
+		if (response.status === 412 || bodyStatusCode === "412") {
+			return {
+				midtransOrderId: normalizedOrderId,
+				outcome: "already_finalized",
+				httpStatus: response.status,
+				statusCode: bodyStatusCode ?? "412",
+				message: bodyMessage,
+				rawResponse: rawBody,
+			};
+		}
+
+		if (
+			response.ok &&
+			(!bodyStatusCode ||
+				bodyStatusCode === "200" ||
+				bodyStatusCode === "201" ||
+				parsedBody.data?.transaction_status === "cancel")
+		) {
+			return {
+				midtransOrderId: normalizedOrderId,
+				outcome: "cancelled",
+				httpStatus: response.status,
+				statusCode: bodyStatusCode ?? String(response.status),
+				message: bodyMessage,
+				rawResponse: rawBody,
+			};
+		}
+
+		return {
+			midtransOrderId: normalizedOrderId,
+			outcome: "failed",
+			httpStatus: response.status,
+			statusCode: bodyStatusCode,
+			message: bodyMessage,
+			rawResponse: rawBody,
+		};
+	}
+
 	return {
 		createSnapTransaction,
 		retryOrderPayment,
+		cancelPaymentTransaction,
 	};
 }
 

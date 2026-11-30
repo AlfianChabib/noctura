@@ -140,3 +140,13 @@ export const stockMovementFilterSchema = z.object({
 });
 
 export type StockMovementFilter = z.infer<typeof stockMovementFilterSchema>;
+
+export const releaseExpiredStockSchema = z.strictObject({
+	batchSize: z.number().int().min(1).max(200).optional(),
+	maxBatches: z.number().int().min(1).max(100).optional(),
+	dryRun: z.boolean().optional(),
+});
+
+export type ReleaseExpiredStockInput = z.infer<
+	typeof releaseExpiredStockSchema
+>;

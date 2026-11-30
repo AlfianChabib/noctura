@@ -25,7 +25,8 @@
     "db:seed:accounts": "tsx scripts/seed-accounts.ts",
     "db:push": "drizzle-kit push",
     "db:pull": "drizzle-kit pull",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "worker:stock-cleaner": "tsx scripts/run-stock-worker.ts"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",

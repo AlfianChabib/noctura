@@ -6,6 +6,22 @@ export interface MidtransConfig {
 	isProduction: boolean;
 	serverKey: string;
 	snapApiUrl?: string;
+	coreApiBaseUrl?: string;
+}
+
+export type MidtransCancelOutcome =
+	| "cancelled"
+	| "not_found_on_gateway"
+	| "already_finalized"
+	| "failed";
+
+export interface MidtransCancelResult {
+	midtransOrderId: string;
+	outcome: MidtransCancelOutcome;
+	httpStatus: number | null;
+	statusCode: string | null;
+	message: string;
+	rawResponse?: unknown;
 }
 
 export interface MidtransServiceDeps {
@@ -59,4 +75,7 @@ export interface MidtransService extends SnapPaymentGateway {
 		orderId: string,
 		actor: CheckoutActor,
 	): Promise<RetryPaymentResponse>;
+	cancelPaymentTransaction(
+		midtransOrderId: string,
+	): Promise<MidtransCancelResult>;
 }

@@ -27,7 +27,19 @@ export type MidtransSnapApiResponse = z.infer<
 export const midtransErrorResponseSchema = z.looseObject({
 	error_messages: z.array(z.string()).optional(),
 	status_message: z.string().optional(),
+	status_code: z.union([z.string(), z.number()]).optional(),
 });
+
+export const midtransCancelApiResponseSchema = z.looseObject({
+	status_code: z.union([z.string(), z.number()]).optional(),
+	status_message: z.string().optional(),
+	transaction_status: z.string().optional(),
+	order_id: z.string().optional(),
+});
+
+export type MidtransCancelApiResponse = z.infer<
+	typeof midtransCancelApiResponseSchema
+>;
 
 export interface RetryPaymentResponse {
 	orderId: string;

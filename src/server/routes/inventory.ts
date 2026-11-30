@@ -2,6 +2,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import type { Role } from "@/lib/auth-access";
 import {
 	inventoryFilterSchema,
+	releaseExpiredStockSchema,
 	stockAdjustmentSchema,
 	stockMovementFilterSchema,
 } from "@/shared/schemas/inventory";
@@ -11,15 +12,19 @@ import {
 	type InventoryService,
 	inventoryService,
 } from "../services/inventory.service";
+import type { StockCleanerWorker } from "../types/stock-cleaner";
+import { stockCleanerWorker } from "../workers/stock-cleaner.worker";
 
 export interface InventoryRouteOptions {
 	service?: InventoryService;
+	cleanerWorker?: StockCleanerWorker;
 	readMiddleware?: MiddlewareHandler<AuthEnv>;
 	adjustMiddleware?: MiddlewareHandler<AuthEnv>;
 }
 
 export function createInventoryRoute({
 	service = inventoryService,
+	cleanerWorker = stockCleanerWorker,
 	readMiddleware = requireRole(["warehouse_staff", "merchandiser", "cs_staff"]),
 	adjustMiddleware = requireRole(["warehouse_staff"]),
 }: InventoryRouteOptions = {}) {
@@ -55,6 +60,16 @@ export function createInventoryRoute({
 					id: user.id,
 					role: (user.role as Role) || "customer",
 				});
+				return c.json(result, 200);
+			},
+		)
+		.post(
+			"/release-expired",
+			adjustMiddleware,
+			zodValidator("json", releaseExpiredStockSchema),
+			async (c) => {
+				const payload = c.req.valid("json");
+				const result = await cleanerWorker.run(payload);
 				return c.json(result, 200);
 			},
 		);
