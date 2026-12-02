@@ -55,6 +55,7 @@ export const env = createEnv({
 		// Resend Transactional Email API
 		RESEND_API_KEY: z.string().optional(),
 		RESEND_WEBHOOK_SECRET: z.string().optional(),
+		RESEND_FROM_EMAIL: z.string().min(1).optional(),
 
 		// ImageKit DAM Media Storage
 		IMAGEKIT_PUBLIC_KEY: z.string().optional(),
@@ -106,6 +107,7 @@ export const env = createEnv({
 			processEnv.RAJAONGKIR_ORIGIN_SUBDISTRICT_ID,
 		RESEND_API_KEY: processEnv.RESEND_API_KEY,
 		RESEND_WEBHOOK_SECRET: processEnv.RESEND_WEBHOOK_SECRET,
+		RESEND_FROM_EMAIL: processEnv.RESEND_FROM_EMAIL,
 		IMAGEKIT_PUBLIC_KEY: processEnv.IMAGEKIT_PUBLIC_KEY,
 		IMAGEKIT_PRIVATE_KEY: processEnv.IMAGEKIT_PRIVATE_KEY,
 		IMAGEKIT_URL_ENDPOINT: processEnv.IMAGEKIT_URL_ENDPOINT,

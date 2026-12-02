@@ -27,7 +27,7 @@ function AccountPage() {
 	const { user } = useRouteContext({ from: "/_authenticated" });
 
 	return (
-		<div className="space-y-8 max-w-4xl">
+		<div className="space-y-8">
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
 				<div>
 					<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
