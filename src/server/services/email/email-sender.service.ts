@@ -67,6 +67,7 @@ export interface ResendEmailTransport {
 export interface EmailSenderServiceDeps {
 	getClient?: () => ResendEmailTransport;
 	getFromEmail?: () => string;
+	isEmailSuppressed?: (email: string) => Promise<boolean>;
 	maxRetries?: number;
 	baseDelayMs?: number;
 	jitterMs?: number;
@@ -211,12 +212,21 @@ function buildCreateEmailPayload(
 	};
 }
 
+async function defaultIsEmailSuppressed(email: string): Promise<boolean> {
+	if (!process.env.DATABASE_URL && !process.env.DATABASE_URL_POOLER) {
+		return false;
+	}
+	const { suppressionService } = await import("./suppression.service");
+	return suppressionService.isEmailSuppressed(email);
+}
+
 /**
  * Creates a transactional email sender service with explicit `{ data, error }` handling and bounded retries.
  */
 export function createEmailSenderService(deps: EmailSenderServiceDeps = {}) {
 	const getClient = deps.getClient ?? getResendClient;
 	const getFromEmail = deps.getFromEmail ?? getDefaultFromEmail;
+	const checkSuppressed = deps.isEmailSuppressed ?? defaultIsEmailSuppressed;
 	const maxRetries = deps.maxRetries ?? DEFAULT_EMAIL_MAX_RETRIES;
 	const baseDelayMs = deps.baseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS;
 	const jitterMs = deps.jitterMs ?? 250;
@@ -236,6 +246,45 @@ export function createEmailSenderService(deps: EmailSenderServiceDeps = {}) {
 				success: false,
 				idempotencyKey: normalizedKey,
 				error: validationError,
+			};
+		}
+
+		const requestedRecipients = Array.isArray(options.to)
+			? options.to
+			: [options.to];
+		const allowedRecipients: string[] = [];
+
+		for (const recipient of requestedRecipients) {
+			let suppressed = false;
+			try {
+				suppressed = await checkSuppressed(recipient);
+			} catch (err) {
+				logger.warn(
+					`[Email Suppression] Gagal memeriksa daftar supresi untuk ${recipient}:`,
+					err instanceof Error ? err.message : String(err),
+				);
+			}
+
+			if (suppressed) {
+				logger.warn(
+					`[Email Suppression] Pengiriman dilewati ke ${recipient} (${normalizedKey}) karena masuk daftar supresi.`,
+				);
+			} else {
+				allowedRecipients.push(recipient);
+			}
+		}
+
+		if (allowedRecipients.length === 0) {
+			return {
+				success: false,
+				idempotencyKey: normalizedKey,
+				error: {
+					name: "recipient_suppressed",
+					message:
+						"Seluruh alamat email penerima terdaftar pada daftar supresi.",
+					statusCode: null,
+					retryable: false,
+				},
 			};
 		}
 
@@ -260,10 +309,14 @@ export function createEmailSenderService(deps: EmailSenderServiceDeps = {}) {
 			};
 		}
 
-		const payload = buildCreateEmailPayload(options, getFromEmail());
-		const recipientSummary = Array.isArray(options.to)
-			? options.to.join(", ")
-			: options.to;
+		const filteredTo = Array.isArray(options.to)
+			? allowedRecipients
+			: (allowedRecipients[0] ?? "");
+		const payload = buildCreateEmailPayload(
+			{ ...options, to: filteredTo },
+			getFromEmail(),
+		);
+		const recipientSummary = allowedRecipients.join(", ");
 
 		for (let attempt = 0; attempt <= maxRetries; attempt++) {
 			let response: CreateEmailResponse;

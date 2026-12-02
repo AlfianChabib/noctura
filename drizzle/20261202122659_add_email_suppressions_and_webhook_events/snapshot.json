@@ -1,0 +1,639 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "0e3d2f15-2845-48a1-a255-0d00cf6d2e42",
+  "prevIds": [
+    "1bc836af-3d21-419d-a2ca-d845623e9919"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "email_suppression_reason"
+      ],
+      "writes": [
+        "s|enum|public.email_suppression_reason",
+        "n|enum|public.email_suppression_reason",
+        "e|enum|public.email_suppression_reason",
+        "n|type|public.email_suppression_reason"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "email_suppressions"
+      ],
+      "writes": [
+        "s|tbl|public.email_suppressions",
+        "n|tbl|public.email_suppressions",
+        "e|tbl|public.email_suppressions",
+        "n|rel|public.email_suppressions",
+        "n|type|public.email_suppressions",
+        "n|rel|public.email_suppressions_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.email_suppression_reason"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "email_webhook_events"
+      ],
+      "writes": [
+        "s|tbl|public.email_webhook_events",
+        "n|tbl|public.email_webhook_events",
+        "e|tbl|public.email_webhook_events",
+        "n|rel|public.email_webhook_events",
+        "n|type|public.email_webhook_events",
+        "n|rel|public.email_webhook_events_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "email_suppressions",
+        "email_suppressions_email_uq"
+      ],
+      "writes": [
+        "s|idx|public.email_suppressions_email_uq",
+        "n|idx|public.email_suppressions_email_uq",
+        "e|idx|public.email_suppressions_email_uq",
+        "n|rel|public.email_suppressions_email_uq"
+      ],
+      "reads": [
+        "n|tbl|public.email_suppressions",
+        "n|sch|public",
+        "n|col|public.email_suppressions.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "email_suppressions",
+        "email_suppressions_reason_idx"
+      ],
+      "writes": [
+        "s|idx|public.email_suppressions_reason_idx",
+        "n|idx|public.email_suppressions_reason_idx",
+        "e|idx|public.email_suppressions_reason_idx",
+        "n|rel|public.email_suppressions_reason_idx"
+      ],
+      "reads": [
+        "n|tbl|public.email_suppressions",
+        "n|sch|public",
+        "n|col|public.email_suppressions.reason"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "email_webhook_events",
+        "email_webhook_events_svix_id_uq"
+      ],
+      "writes": [
+        "s|idx|public.email_webhook_events_svix_id_uq",
+        "n|idx|public.email_webhook_events_svix_id_uq",
+        "e|idx|public.email_webhook_events_svix_id_uq",
+        "n|rel|public.email_webhook_events_svix_id_uq"
+      ],
+      "reads": [
+        "n|tbl|public.email_webhook_events",
+        "n|sch|public",
+        "n|col|public.email_webhook_events.svix_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "email_webhook_events",
+        "email_webhook_events_email_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.email_webhook_events_email_id_idx",
+        "n|idx|public.email_webhook_events_email_id_idx",
+        "e|idx|public.email_webhook_events_email_id_idx",
+        "n|rel|public.email_webhook_events_email_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.email_webhook_events",
+        "n|sch|public",
+        "n|col|public.email_webhook_events.email_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "email_webhook_events",
+        "email_webhook_events_type_received_idx"
+      ],
+      "writes": [
+        "s|idx|public.email_webhook_events_type_received_idx",
+        "n|idx|public.email_webhook_events_type_received_idx",
+        "e|idx|public.email_webhook_events_type_received_idx",
+        "n|rel|public.email_webhook_events_type_received_idx"
+      ],
+      "reads": [
+        "n|tbl|public.email_webhook_events",
+        "n|sch|public",
+        "n|col|public.email_webhook_events.event_type",
+        "n|col|public.email_webhook_events.received_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_suppressions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_webhook_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "email_suppression_reason",
+        "values": [
+          "hard_bounce",
+          "complaint",
+          "soft_bounce_limit",
+          "manual",
+          "unsubscribe"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "email",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "reason",
+        "type": "email_suppression_reason",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "bounce_type",
+        "type": "varchar(40)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "bounce_sub_type",
+        "type": "varchar(60)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "source_email_id",
+        "type": "varchar(128)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "notes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "suppressed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "svix_id",
+        "type": "varchar(128)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "email_id",
+        "type": "varchar(128)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "event_type",
+        "type": "varchar(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "recipient_emails",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "delivered_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "email_suppressions_email_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "email_suppressions_reason_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reason",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "email_webhook_events_svix_id_uq",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "svix_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "email_webhook_events_email_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "email_webhook_events_type_received_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "event_type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "received_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_suppressions",
+        "name": "email_suppressions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "email_webhook_events",
+        "name": "email_webhook_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import { authGuardRoute } from "./routes/auth-guard";
 import { cartRoute } from "./routes/cart";
 import { catalogRoute } from "./routes/catalog";
 import { checkoutRoute } from "./routes/checkout";
+import { emailWebhooksRoute } from "./routes/email-webhooks";
 import { healthRoute } from "./routes/health";
 import { inventoryRoute } from "./routes/inventory";
 import { mediaRoute } from "./routes/media";
@@ -61,6 +62,7 @@ const routes = app
 	.route("/vouchers", voucherRoute)
 	.route("/checkout", checkoutRoute)
 	.route("/orders", ordersRoute)
+	.route("/webhooks/resend", emailWebhooksRoute)
 	.route("/webhooks", webhooksRoute)
 	.route("/", paymentsRoute)
 	.route("/", trackingRoute)
