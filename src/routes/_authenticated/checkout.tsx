@@ -26,6 +26,11 @@ import {
 import { OrderSummary } from "@/components/checkout/order-summary";
 import { ShippingCourierPicker } from "@/components/checkout/shipping-courier-picker";
 import { VoucherInput } from "@/components/checkout/voucher-input";
+import {
+	type ConsentValuesState,
+	createInitialConsentValues,
+	toMandatoryConsentPayload,
+} from "@/components/privacy/consent-checkboxes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGuestCartItems } from "@/hooks/use-cart-count";
@@ -43,10 +48,16 @@ import {
 	useRetryPaymentMutation,
 } from "@/lib/queries/checkout";
 import { orderDetailQueryOptions, orderKeys } from "@/lib/queries/orders";
+import { usePrivacyOverviewQuery } from "@/lib/queries/privacy";
 import type {
 	CheckoutOrderResponse,
 	InsufficientStockVariant,
 } from "@/shared/schemas/checkout";
+import {
+	ACTIVE_PRIVACY_POLICY_VERSION,
+	type ConsentType,
+	checkoutConsentsSchema,
+} from "@/shared/schemas/privacy";
 import type {
 	ShippingQuoteItem,
 	ShippingQuoteResponse,
@@ -117,6 +128,25 @@ function CheckoutPage() {
 	const [snapStatus, setSnapStatus] = useState<
 		"idle" | "pending" | "closed" | "error"
 	>("idle");
+	const [checkoutConsents, setCheckoutConsents] = useState<ConsentValuesState>(
+		() => createInitialConsentValues(),
+	);
+	const [consentErrors, setConsentErrors] = useState<
+		Partial<Record<ConsentType, string>>
+	>({});
+	const consentsHydratedRef = useRef(false);
+	const privacyOverviewQuery = usePrivacyOverviewQuery();
+
+	useEffect(() => {
+		const snapshot = privacyOverviewQuery.data?.consentSnapshot;
+		if (!snapshot || consentsHydratedRef.current) return;
+		consentsHydratedRef.current = true;
+		setCheckoutConsents((prev) => ({
+			...prev,
+			marketing_email: snapshot.marketing_email.granted,
+			marketing_wa: snapshot.marketing_wa.granted,
+		}));
+	}, [privacyOverviewQuery.data]);
 
 	const idempotencyStateRef = useRef<{
 		fingerprint: string;
@@ -137,6 +167,28 @@ function CheckoutPage() {
 		onSubmit: async ({ value }) => {
 			setServerError(null);
 			setInsufficientVariants([]);
+			setConsentErrors({});
+
+			const consentCheck = checkoutConsentsSchema.safeParse(
+				toMandatoryConsentPayload(
+					checkoutConsents,
+					ACTIVE_PRIVACY_POLICY_VERSION,
+				),
+			);
+			if (!consentCheck.success) {
+				const nextConsentErrors: Partial<Record<ConsentType, string>> = {};
+				for (const issue of consentCheck.error.issues) {
+					const key = String(issue.path[0] ?? "") as ConsentType;
+					if (!nextConsentErrors[key]) {
+						nextConsentErrors[key] = issue.message;
+					}
+				}
+				setConsentErrors(nextConsentErrors);
+				setServerError(
+					"Harap setujui Kebijakan Privasi dan Syarat & Ketentuan sebelum melanjutkan pembayaran.",
+				);
+				return;
+			}
 
 			const fingerprint = JSON.stringify({
 				value,
@@ -183,6 +235,7 @@ function CheckoutPage() {
 				const payload = buildCheckoutPayload(value, {
 					savedAddressId,
 					appliedVoucherCode: appliedVoucher?.code ?? null,
+					consents: consentCheck.data,
 				});
 
 				const response = await checkoutMutation.mutateAsync({
@@ -612,6 +665,12 @@ function CheckoutPage() {
 						appliedVoucher={appliedVoucher}
 						insufficientVariants={insufficientVariants}
 						isPendingSubmit={isPendingSubmit}
+						consents={checkoutConsents}
+						onConsentsChange={(next) => {
+							setCheckoutConsents(next);
+							setConsentErrors({});
+						}}
+						consentErrors={consentErrors}
 					/>
 				</div>
 			</div>

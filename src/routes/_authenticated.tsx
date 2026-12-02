@@ -9,6 +9,7 @@ import {
 	Heart,
 	LogOut,
 	Package,
+	ShieldCheck,
 	ShoppingBag,
 	User as UserIcon,
 } from "lucide-react";
@@ -106,6 +107,14 @@ function AuthenticatedLayout() {
 								<UserIcon className="h-3.5 w-3.5" />
 								Account
 							</Link>
+							<Link
+								to="/privacy"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
+							>
+								<ShieldCheck className="h-3.5 w-3.5" />
+								Privacy
+							</Link>
 						</nav>
 					</div>
 
@@ -168,9 +177,9 @@ function AuthenticatedLayout() {
 						<Link to="/wishlist" className="hover:underline">
 							Saved Wishlist
 						</Link>
-						<a href="#privacy" className="hover:underline">
-							Privacy Policy
-						</a>
+						<Link to="/privacy" className="hover:underline">
+							Privacy &amp; Data Rights
+						</Link>
 						<a href="#terms" className="hover:underline">
 							Terms & Conditions
 						</a>

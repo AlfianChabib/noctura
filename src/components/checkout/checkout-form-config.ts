@@ -11,6 +11,7 @@ import {
 	MAX_CHECKOUT_NOTES_LENGTH,
 	shippingAddressInputSchema,
 } from "@/shared/schemas/checkout";
+import type { MandatoryConsentMapInput } from "@/shared/schemas/privacy";
 import {
 	courierCodeSchema,
 	type SupportedCourier,
@@ -172,6 +173,7 @@ export function buildCheckoutPayload(
 	options?: {
 		savedAddressId?: string;
 		appliedVoucherCode?: string | null;
+		consents?: MandatoryConsentMapInput;
 	},
 ): CheckoutInput {
 	const courierCode = values.courierCode
@@ -188,6 +190,7 @@ export function buildCheckoutPayload(
 		courierService,
 		...(resolvedVoucher ? { voucherCode: resolvedVoucher } : {}),
 		...(trimmedNotes ? { customerNotes: trimmedNotes } : {}),
+		...(options?.consents ? { consents: options.consents } : {}),
 	};
 
 	if (options?.savedAddressId) {

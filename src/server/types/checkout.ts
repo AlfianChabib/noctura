@@ -1,6 +1,10 @@
 import type { Database } from "@/db";
 import type { ShippingAddressSnapshot } from "@/db/schema/orders";
 import type {
+	PrivacyService,
+	RequestAuditMetadata,
+} from "@/server/types/privacy";
+import type {
 	CheckoutInput,
 	CheckoutResponse,
 } from "@/shared/schemas/checkout";
@@ -60,6 +64,7 @@ export type ShippingQuoteResolver = (
 export interface CheckoutServiceDeps {
 	db?: Database;
 	voucherService?: Pick<VoucherService, "reserveVoucherForOrder">;
+	privacyService?: Pick<PrivacyService, "recordConsentsBatchInTx">;
 	resolveShippingQuote?: ShippingQuoteResolver;
 	paymentGateway?: SnapPaymentGateway | null;
 	now?: () => Date;
@@ -71,6 +76,7 @@ export interface CheckoutService {
 		actor: CheckoutActor,
 		input: CheckoutInput,
 		idempotencyKey: string,
+		auditMeta?: RequestAuditMetadata,
 	): Promise<CheckoutResponse>;
 }
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ShippingAddressSnapshot } from "@/db/schema/orders";
+import { checkoutConsentsSchema } from "./privacy";
 import {
 	courierCodeSchema,
 	MAX_QUOTE_ITEM_QUANTITY,
@@ -136,6 +137,7 @@ export const checkoutInputSchema = z
 			)
 			.optional(),
 		isFlashSale: z.boolean().optional(),
+		consents: checkoutConsentsSchema.optional(),
 	})
 	.superRefine((data, ctx) => {
 		const hasAddressId = data.addressId !== undefined;

@@ -1,10 +1,16 @@
 import { AlertTriangle, Lock, ShieldCheck } from "lucide-react";
+import {
+	ConsentCheckboxes,
+	type ConsentValuesState,
+	createInitialConsentValues,
+} from "@/components/privacy/consent-checkboxes";
 import { Badge } from "@/components/ui/badge";
 import { formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
 import { cn } from "@/lib/utils";
 import type { UserCartItemDetail } from "@/shared/schemas/cart";
 import type { InsufficientStockVariant } from "@/shared/schemas/checkout";
+import type { ConsentType } from "@/shared/schemas/privacy";
 import type {
 	ShippingRateOption,
 	ShippingWeightSummary,
@@ -22,6 +28,11 @@ export const OrderSummary = withCheckoutForm({
 		appliedVoucher: null as VoucherValidateResponse | null,
 		insufficientVariants: [] as readonly InsufficientStockVariant[],
 		isPendingSubmit: false,
+		consents: createInitialConsentValues() as ConsentValuesState,
+		onConsentsChange: undefined as
+			| ((next: ConsentValuesState) => void)
+			| undefined,
+		consentErrors: {} as Partial<Record<ConsentType, string>>,
 	},
 	render: function OrderSummaryRender({
 		form,
@@ -32,6 +43,9 @@ export const OrderSummary = withCheckoutForm({
 		appliedVoucher,
 		insufficientVariants,
 		isPendingSubmit,
+		consents,
+		onConsentsChange,
+		consentErrors,
 	}) {
 		const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
 		const shippingCostIdr = selectedRate?.costIdr ?? 0;
@@ -192,6 +206,18 @@ export const OrderSummary = withCheckoutForm({
 						</span>
 					</div>
 				</div>
+
+				{/* UU PDP Checkout Consent */}
+				{onConsentsChange && (
+					<ConsentCheckboxes
+						mode="checkout"
+						idPrefix="checkout-consents"
+						values={consents}
+						onChange={onConsentsChange}
+						errors={consentErrors}
+						disabled={isPendingSubmit}
+					/>
+				)}
 
 				{/* Submit CTA */}
 				<div className="space-y-3 pt-1">

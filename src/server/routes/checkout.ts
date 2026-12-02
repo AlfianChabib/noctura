@@ -3,6 +3,7 @@ import {
 	checkoutHeaderSchema,
 	checkoutInputSchema,
 } from "@/shared/schemas/checkout";
+import { extractRequestAuditMetadata } from "../lib/privacy-helpers";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
 import { checkoutService } from "../services/checkout.service";
@@ -26,6 +27,7 @@ export function createCheckoutRoute({
 			const user = c.get("user");
 			const headers = c.req.valid("header");
 			const payload = c.req.valid("json");
+			const auditMeta = extractRequestAuditMetadata(c.req.raw.headers);
 
 			const result = await service.createCheckout(
 				{
@@ -36,6 +38,7 @@ export function createCheckoutRoute({
 				},
 				payload,
 				headers["idempotency-key"],
+				auditMeta,
 			);
 
 			if (result.idempotentReplay) {

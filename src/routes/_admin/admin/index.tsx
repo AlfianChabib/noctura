@@ -1,12 +1,15 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import {
+	AlertTriangle,
 	Boxes,
 	CheckCircle2,
+	Clock,
 	PackageCheck,
 	ShieldCheck,
 	Truck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -15,6 +18,11 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { CATALOG_PRODUCTS } from "@/data/catalog";
+import {
+	useAdminDsrQueueQuery,
+	useCheckDsrEscalationsMutation,
+} from "@/lib/queries/privacy";
+import { toastActions } from "@/store/toast.store";
 
 export const Route = createFileRoute("/_admin/admin/")({
 	component: AdminDashboardPage,
@@ -22,6 +30,27 @@ export const Route = createFileRoute("/_admin/admin/")({
 
 function AdminDashboardPage() {
 	const { user, role } = useRouteContext({ from: "/_admin" });
+	const canMonitorDsr = role === "admin" || role === "cs_staff";
+	const dsrQueueQuery = useAdminDsrQueueQuery(
+		{ status: "active", page: 1, limit: 5 },
+		canMonitorDsr,
+	);
+	const escalationMutation = useCheckDsrEscalationsMutation();
+
+	const handleRunEscalationSweep = async () => {
+		try {
+			const res = await escalationMutation.mutateAsync();
+			toastActions.success(
+				"Pemeriksaan SLA H-24 Jam Selesai",
+				`${res.eligibleCount} tiket dalam jendela eskalasi (${res.escalatedCount} notifikasi dikirim).`,
+			);
+		} catch (err) {
+			toastActions.error(
+				"Gagal Memeriksa Eskalasi DSR",
+				err instanceof Error ? err.message : "Terjadi kesalahan.",
+			);
+		}
+	};
 
 	return (
 		<div className="space-y-8">
@@ -234,6 +263,118 @@ function AdminDashboardPage() {
 					</CardContent>
 				</Card>
 			</div>
+
+			{canMonitorDsr && (
+				<Card className="rounded-none border-border">
+					<CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+						<div>
+							<CardTitle className="text-base uppercase tracking-wider font-sans">
+								Antrean Hak Subjek Data UU PDP (SLA 72 Jam Kalender)
+							</CardTitle>
+							<CardDescription className="text-xs">
+								Pemantauan tiket DSR aktif &amp; peringatan eskalasi H-24 jam
+								sesuai PP No. 33 Tahun 2026.
+							</CardDescription>
+						</div>
+						{role === "admin" && (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={escalationMutation.isPending}
+								onClick={() => void handleRunEscalationSweep()}
+								className="rounded-none text-xs uppercase tracking-wider self-start sm:self-auto"
+							>
+								<AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
+								<span>Cek Eskalasi H-24j</span>
+							</Button>
+						)}
+					</CardHeader>
+					<CardContent className="space-y-4 text-xs">
+						{dsrQueueQuery.isLoading ? (
+							<p className="text-muted-foreground">Memuat antrean DSR...</p>
+						) : dsrQueueQuery.data ? (
+							<>
+								<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+									<div className="border border-border p-3">
+										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+											Aktif
+										</p>
+										<p className="font-mono text-lg font-semibold mt-1">
+											{dsrQueueQuery.data.summary.totalActive}
+										</p>
+									</div>
+									<div className="border border-border p-3">
+										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+											Aman (&gt;24j)
+										</p>
+										<p className="font-mono text-lg font-semibold mt-1">
+											{dsrQueueQuery.data.summary.healthyCount}
+										</p>
+									</div>
+									<div className="border border-amber-500/40 bg-amber-500/5 p-3">
+										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+											Urgent (H-24j)
+										</p>
+										<p className="font-mono text-lg font-semibold mt-1 text-amber-600 dark:text-amber-400">
+											{dsrQueueQuery.data.summary.warning24hCount}
+										</p>
+									</div>
+									<div className="border border-destructive/40 bg-destructive/5 p-3">
+										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+											SLA Terlewati
+										</p>
+										<p className="font-mono text-lg font-semibold mt-1 text-destructive">
+											{dsrQueueQuery.data.summary.breachedCount}
+										</p>
+									</div>
+								</div>
+
+								{dsrQueueQuery.data.items.length === 0 ? (
+									<p className="text-muted-foreground border border-dashed border-border p-4 text-center">
+										Tidak ada tiket DSR aktif dalam antrean saat ini.
+									</p>
+								) : (
+									<div className="border border-border divide-y divide-border">
+										{dsrQueueQuery.data.items.map((ticket) => (
+											<div
+												key={ticket.id}
+												className="p-3 flex flex-wrap items-center justify-between gap-2"
+											>
+												<div className="space-y-0.5">
+													<p className="font-medium text-foreground">
+														{ticket.requestType.toUpperCase()} ·{" "}
+														{ticket.userEmail ?? ticket.userId ?? "Anonymized"}
+													</p>
+													<p className="font-mono text-[10px] text-muted-foreground">
+														Status: {ticket.status} · Batas:{" "}
+														{new Date(ticket.deadlineAt).toLocaleString(
+															"id-ID",
+														)}
+													</p>
+												</div>
+												<Badge
+													variant={
+														ticket.slaState === "breached"
+															? "danger"
+															: ticket.slaState === "warning_24h"
+																? "warning"
+																: "outline"
+													}
+													className="font-mono text-[10px] uppercase gap-1"
+												>
+													<Clock className="h-3 w-3" />
+													<span>Sisa {ticket.remainingHours} jam</span>
+												</Badge>
+											</div>
+										))}
+									</div>
+								)}
+							</>
+						) : null}
+					</CardContent>
+				</Card>
+			)}
 		</div>
 	);
 }

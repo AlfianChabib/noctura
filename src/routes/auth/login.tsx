@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Lock } from "lucide-react";
+import { useState } from "react";
 import { SignInForm } from "@/components/auth/sign-in-form";
+import { SignUpForm } from "@/components/auth/sign-up-form";
 import {
 	Card,
 	CardContent,
@@ -8,9 +10,11 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 interface LoginSearchParams {
 	redirect?: string;
+	mode?: "signin" | "register";
 }
 
 export const Route = createFileRoute("/auth/login")({
@@ -18,13 +22,17 @@ export const Route = createFileRoute("/auth/login")({
 		return {
 			redirect:
 				typeof search.redirect === "string" ? search.redirect : undefined,
+			mode: search.mode === "register" ? "register" : "signin",
 		};
 	},
 	component: LoginPage,
 });
 
 function LoginPage() {
-	const { redirect: redirectUrl } = Route.useSearch();
+	const { redirect: redirectUrl, mode: initialMode } = Route.useSearch();
+	const [activeMode, setActiveMode] = useState<"signin" | "register">(
+		initialMode ?? "signin",
+	);
 
 	const handleSignInSuccess = () => {
 		const target = redirectUrl || "/";
@@ -58,22 +66,59 @@ function LoginPage() {
 				)}
 
 				<Card className="rounded-none border-border">
-					<CardHeader className="space-y-1">
-						<CardTitle className="text-lg font-semibold tracking-wide uppercase font-sans">
-							Sign In
-						</CardTitle>
-						<CardDescription className="text-xs">
-							Enter your credentials to access your account or staff operations.
-						</CardDescription>
+					<CardHeader className="space-y-3">
+						<div className="grid grid-cols-2 border border-border">
+							<button
+								type="button"
+								onClick={() => setActiveMode("signin")}
+								className={cn(
+									"py-2 text-xs uppercase tracking-widest transition-colors",
+									activeMode === "signin"
+										? "bg-foreground text-background font-medium"
+										: "bg-background text-muted-foreground hover:text-foreground",
+								)}
+							>
+								Sign In
+							</button>
+							<button
+								type="button"
+								onClick={() => setActiveMode("register")}
+								className={cn(
+									"py-2 text-xs uppercase tracking-widest transition-colors",
+									activeMode === "register"
+										? "bg-foreground text-background font-medium"
+										: "bg-background text-muted-foreground hover:text-foreground",
+								)}
+							>
+								Create Account
+							</button>
+						</div>
+						<div className="space-y-1">
+							<CardTitle className="text-lg font-semibold tracking-wide uppercase font-sans">
+								{activeMode === "signin" ? "Sign In" : "Create Client Account"}
+							</CardTitle>
+							<CardDescription className="text-xs">
+								{activeMode === "signin"
+									? "Enter your credentials to access your account or staff operations."
+									: "Register a Noctura account with auditable UU PDP privacy consent."}
+							</CardDescription>
+						</div>
 					</CardHeader>
 					<CardContent>
-						<SignInForm
-							idPrefix="login-page"
-							submitLabel="Continue"
-							pendingLabel="Signing in..."
-							submitClassName="h-10 mt-2"
-							onSuccess={handleSignInSuccess}
-						/>
+						{activeMode === "signin" ? (
+							<SignInForm
+								idPrefix="login-page"
+								submitLabel="Continue"
+								pendingLabel="Signing in..."
+								submitClassName="h-10 mt-2"
+								onSuccess={handleSignInSuccess}
+							/>
+						) : (
+							<SignUpForm
+								idPrefix="register-page"
+								submitClassName="h-10 mt-2"
+							/>
+						)}
 					</CardContent>
 				</Card>
 

@@ -51,6 +51,12 @@ function AccountPage() {
 							<span>View Wishlist</span>
 						</Link>
 					</Button>
+					<Button asChild variant="outline" size="sm">
+						<Link to="/privacy">
+							<ShieldCheck className="h-3.5 w-3.5 stroke-[1.5]" />
+							<span>Privacy &amp; UU PDP</span>
+						</Link>
+					</Button>
 				</div>
 			</div>
 

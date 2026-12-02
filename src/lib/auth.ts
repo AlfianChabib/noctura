@@ -1,9 +1,16 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import {
+	extractRequestAuditMetadata,
+	parseRegistrationConsentsHeader,
+	REGISTRATION_CONSENTS_HEADER,
+} from "@/server/lib/privacy-helpers";
+import { privacyService } from "@/server/services/privacy.service";
 import { ac, roles } from "./auth-access";
 
 export const auth = betterAuth({
@@ -87,6 +94,46 @@ export const auth = betterAuth({
 		}),
 		tanstackStartCookies(),
 	],
+	hooks: {
+		before: createAuthMiddleware(async (ctx) => {
+			if (ctx.path !== "/sign-up/email") {
+				return;
+			}
+			const rawConsents = ctx.headers?.get(REGISTRATION_CONSENTS_HEADER);
+			if (rawConsents !== null && rawConsents !== undefined) {
+				const parsed = parseRegistrationConsentsHeader(rawConsents);
+				if (!parsed.ok) {
+					throw new APIError("BAD_REQUEST", { message: parsed.message });
+				}
+			}
+		}),
+		after: createAuthMiddleware(async (ctx) => {
+			if (ctx.path !== "/sign-up/email") {
+				return;
+			}
+			const returned = ctx.context.returned as
+				| { user?: { id?: string } }
+				| undefined;
+			const createdUserId = returned?.user?.id;
+			const rawConsents = ctx.headers?.get(REGISTRATION_CONSENTS_HEADER);
+			if (!createdUserId || !rawConsents) {
+				return;
+			}
+			const parsed = parseRegistrationConsentsHeader(rawConsents);
+			if (!parsed.ok) {
+				return;
+			}
+			const auditMeta = extractRequestAuditMetadata(ctx.headers);
+			await privacyService.recordConsents(
+				createdUserId,
+				{
+					source: "registration",
+					consents: parsed.choices,
+				},
+				auditMeta,
+			);
+		}),
+	},
 });
 
 export type Auth = typeof auth;

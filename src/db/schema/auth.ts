@@ -235,7 +235,11 @@ export const dataSubjectRequests = pgTable(
 		handledBy: uuid("handled_by").references(() => users.id, {
 			onDelete: "set null",
 		}),
+		requestReason: text("request_reason"),
 		resolutionNotes: text("resolution_notes"),
+		escalationAlertSentAt: timestamp("escalation_alert_sent_at", {
+			withTimezone: true,
+		}),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),

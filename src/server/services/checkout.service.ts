@@ -19,12 +19,14 @@ import type {
 	CheckoutServiceDeps,
 	SnapPaymentResult,
 } from "@/server/types/checkout";
+import type { RequestAuditMetadata } from "@/server/types/privacy";
 import type {
 	CheckoutInput,
 	CheckoutOrderResponse,
 	CheckoutResponse,
 	InsufficientStockVariant,
 } from "@/shared/schemas/checkout";
+import { consentMapToChoices } from "@/shared/schemas/privacy";
 import type { ShippingQuoteRequest } from "@/shared/schemas/shipping";
 import { computeAvailableStock } from "@/shared/utils/stock";
 import {
@@ -39,6 +41,7 @@ import {
 import { isUniqueConstraintViolation } from "../lib/pg-errors";
 import { ApiDomainError } from "../middleware/error-handler";
 import { midtransService } from "./midtrans.service";
+import { privacyService } from "./privacy.service";
 import { shippingService } from "./shipping.service";
 import { voucherService } from "./voucher.service";
 
@@ -50,6 +53,7 @@ export function createCheckoutService(
 ): CheckoutService {
 	const database = deps.db ?? db;
 	const voucherSvc = deps.voucherService ?? voucherService;
+	const privacySvc = deps.privacyService ?? privacyService;
 	const resolveShippingQuote =
 		deps.resolveShippingQuote ??
 		((quoteInput: ShippingQuoteRequest) =>
@@ -308,6 +312,7 @@ export function createCheckoutService(
 			actor: CheckoutActor,
 			input: CheckoutInput,
 			idempotencyKey: string,
+			auditMeta?: RequestAuditMetadata,
 		): Promise<CheckoutResponse> {
 			const normalizedKey = idempotencyKey.trim();
 
@@ -568,6 +573,15 @@ export function createCheckoutService(
 									inArray(cartItems.variantId, checkoutItems.sortedVariantIds),
 								),
 							);
+					}
+
+					if (input.consents) {
+						await privacySvc.recordConsentsBatchInTx(
+							tx,
+							actor.id,
+							consentMapToChoices(input.consents),
+							auditMeta ?? { ipAddress: "0.0.0.0", userAgent: "unknown" },
+						);
 					}
 
 					return {
