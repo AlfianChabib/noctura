@@ -15,6 +15,7 @@ import {
 	uuid,
 	varchar,
 } from "drizzle-orm/pg-core";
+import type { ManualBankInfoSnapshot } from "@/shared/schemas/refunds";
 import { users } from "./auth.ts";
 import { orders, returnRequests } from "./orders.ts";
 
@@ -152,7 +153,7 @@ export const paymentRefunds = pgTable(
 		status: refundStatusEnum("status").default("requested").notNull(),
 		midtransRefundId: varchar("midtrans_refund_id", { length: 64 }),
 		bankConfirmedAt: timestamp("bank_confirmed_at", { withTimezone: true }),
-		manualBankInfo: jsonb("manual_bank_info"),
+		manualBankInfo: jsonb("manual_bank_info").$type<ManualBankInfoSnapshot>(),
 		initiatedBy: uuid("initiated_by").references(() => users.id, {
 			onDelete: "set null",
 		}),

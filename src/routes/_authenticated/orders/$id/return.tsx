@@ -11,6 +11,7 @@ import {
 	Truck,
 } from "lucide-react";
 import { useState } from "react";
+import { RmaRefundBankForm } from "@/components/orders/rma-refund-bank-form";
 import { RmaRequestForm } from "@/components/orders/rma-request-form";
 import { RmaShipBackForm } from "@/components/orders/rma-ship-back-form";
 import {
@@ -393,6 +394,73 @@ function OrderReturnPage() {
 												<span>Alihkan ke Refund</span>
 											</Button>
 										</div>
+									</div>
+								)}
+
+								{rma.requestType === "refund" && (
+									<div className="space-y-3">
+										{rma.refund && (
+											<div className="border border-border bg-muted/20 p-4 text-xs space-y-2">
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<span className="font-mono font-semibold text-foreground">
+														{rma.refund.refundKey}
+													</span>
+													<span className="font-mono text-[11px] uppercase tracking-wider text-foreground">
+														{rma.refund.refundChannel === "midtrans_online"
+															? "Midtrans Online API"
+															: "Transfer Bank Manual"}
+														{" · "}
+														{rma.refund.status}
+													</span>
+												</div>
+												{rma.refund.manualBankInfo && (
+													<p className="text-muted-foreground">
+														Rekening tujuan:{" "}
+														<strong className="text-foreground">
+															{rma.refund.manualBankInfo.bankName} ·{" "}
+															<span className="font-mono">
+																{rma.refund.manualBankInfo.accountNumber}
+															</span>
+														</strong>{" "}
+														a.n. {rma.refund.manualBankInfo.accountHolderName}
+													</p>
+												)}
+												{rma.refund.bankConfirmedAt && (
+													<p className="text-emerald-700 dark:text-emerald-400">
+														Dikonfirmasi bank pada{" "}
+														{DATE_TIME_FORMATTER.format(
+															new Date(rma.refund.bankConfirmedAt),
+														)}
+													</p>
+												)}
+												{rma.refund.manualBankInfo?.proofImageUrl && (
+													<a
+														href={rma.refund.manualBankInfo.proofImageUrl}
+														target="_blank"
+														rel="noreferrer"
+														className="inline-block underline text-foreground"
+													>
+														Lihat Bukti Transfer Bank
+													</a>
+												)}
+											</div>
+										)}
+
+										{rma.status !== "rejected" &&
+											rma.status !== "qc_failed" &&
+											rma.status !== "refunded" &&
+											rma.status !== "completed" && (
+												<RmaRefundBankForm
+													orderId={order.id}
+													returnId={rma.id}
+													rmaNumber={rma.rmaNumber}
+													existingRefund={rma.refund}
+													requiresManualTransfer={
+														returnsContext.refundChannelEvaluation?.channel ===
+														"manual_bank_transfer"
+													}
+												/>
+											)}
 									</div>
 								)}
 

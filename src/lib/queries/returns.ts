@@ -11,6 +11,10 @@ import {
 } from "@/lib/queries/isomorphic-api";
 import { orderKeys } from "@/lib/queries/orders";
 import type {
+	ManualBankAccountInput,
+	PaymentRefundDto,
+} from "@/shared/schemas/refunds";
+import type {
 	CreateRmaRequestInput,
 	OrderReturnsContextResponse,
 	RmaActionResponse,
@@ -173,6 +177,37 @@ export function useSwitchRmaToRefundMutation(orderId: string) {
 				);
 			}
 			return (await res.json()) as RmaActionResponse;
+		},
+		onSuccess: async () => {
+			await Promise.all([
+				queryClient.invalidateQueries({
+					queryKey: returnKeys.byOrder(orderId),
+				}),
+				queryClient.invalidateQueries({ queryKey: orderKeys.detail(orderId) }),
+			]);
+		},
+	});
+}
+
+export function useSubmitRefundBankInfoMutation(orderId: string) {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async (params: {
+			returnId: string;
+			payload: ManualBankAccountInput;
+		}): Promise<{ refund: PaymentRefundDto }> => {
+			const res = await api.returns[":id"]["refund-bank-info"].$patch({
+				param: { id: params.returnId },
+				json: params.payload,
+			});
+			if (!res.ok) {
+				throw await parseReturnApiError(
+					res,
+					"Gagal menyimpan data rekening tujuan refund.",
+				);
+			}
+			return (await res.json()) as { refund: PaymentRefundDto };
 		},
 		onSuccess: async () => {
 			await Promise.all([

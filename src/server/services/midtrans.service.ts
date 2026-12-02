@@ -11,6 +11,8 @@ import type {
 import type {
 	MidtransCancelResult,
 	MidtransConfig,
+	MidtransRefundRequest,
+	MidtransRefundResult,
 	MidtransService,
 	MidtransServiceDeps,
 	MidtransSnapAddress,
@@ -23,6 +25,7 @@ import {
 	MIDTRANS_ORDER_ID_MAX_LENGTH,
 	midtransCancelApiResponseSchema,
 	midtransErrorResponseSchema,
+	midtransRefundApiResponseSchema,
 	midtransSnapApiResponseSchema,
 	type RetryPaymentResponse,
 } from "@/shared/schemas/payment";
@@ -553,55 +556,89 @@ export function createMidtransService(
 		};
 	}
 
-	async function cancelPaymentTransaction(
-		midtransOrderId: string,
-	): Promise<MidtransCancelResult> {
-		const normalizedOrderId = midtransOrderId.trim();
+	type CoreApiPostResult =
+		| {
+				ok: true;
+				httpStatus: number;
+				rawBody: unknown;
+		  }
+		| {
+				ok: false;
+				message: string;
+		  };
+
+	async function postMidtransCoreApi(
+		pathSegment: string,
+		body: unknown | undefined,
+		timeoutMessage: string,
+	): Promise<CoreApiPostResult> {
 		const config = getConfig();
 		const serverKey = config.serverKey?.trim();
 		if (!serverKey) {
 			return {
-				midtransOrderId: normalizedOrderId,
-				outcome: "failed",
-				httpStatus: null,
-				statusCode: null,
+				ok: false,
 				message:
 					"Integrasi Midtrans belum dikonfigurasi (MIDTRANS_SERVER_KEY kosong).",
 			};
 		}
 
 		const baseUrl = resolveMidtransCoreApiBaseUrl(config);
-		const cancelUrl = `${baseUrl}/${encodeURIComponent(normalizedOrderId)}/cancel`;
+		const url = `${baseUrl}/${pathSegment}`;
 
-		let response: Response;
 		try {
-			response = await fetchFn(cancelUrl, {
+			const response = await fetchFn(url, {
 				method: "POST",
 				headers: {
 					Accept: "application/json",
 					"Content-Type": "application/json",
 					Authorization: buildMidtransBasicAuthHeader(serverKey),
 				},
+				...(body !== undefined ? { body: JSON.stringify(body) } : {}),
 				signal: AbortSignal.timeout(MIDTRANS_TIMEOUT_MS),
 			});
+
+			const rawBody: unknown = await response.json().catch(() => null);
+			return {
+				ok: true,
+				httpStatus: response.status,
+				rawBody,
+			};
 		} catch (error) {
 			const isTimeout =
 				error instanceof Error &&
 				(error.name === "TimeoutError" || error.name === "AbortError");
 			return {
-				midtransOrderId: normalizedOrderId,
-				outcome: "failed",
-				httpStatus: null,
-				statusCode: null,
+				ok: false,
 				message: isTimeout
-					? "Permintaan cancel ke Midtrans API melebihi batas waktu."
+					? timeoutMessage
 					: error instanceof Error
 						? error.message
 						: "Gagal menghubungi Midtrans Core API.",
 			};
 		}
+	}
 
-		const rawBody: unknown = await response.json().catch(() => null);
+	async function cancelPaymentTransaction(
+		midtransOrderId: string,
+	): Promise<MidtransCancelResult> {
+		const normalizedOrderId = midtransOrderId.trim();
+		const coreResult = await postMidtransCoreApi(
+			`${encodeURIComponent(normalizedOrderId)}/cancel`,
+			undefined,
+			"Permintaan cancel ke Midtrans API melebihi batas waktu.",
+		);
+
+		if (!coreResult.ok) {
+			return {
+				midtransOrderId: normalizedOrderId,
+				outcome: "failed",
+				httpStatus: null,
+				statusCode: null,
+				message: coreResult.message,
+			};
+		}
+
+		const { httpStatus, rawBody } = coreResult;
 		const parsedBody = midtransCancelApiResponseSchema.safeParse(rawBody);
 		const bodyStatusCode =
 			parsedBody.success && parsedBody.data.status_code !== undefined
@@ -609,24 +646,24 @@ export function createMidtransService(
 				: null;
 		const bodyMessage =
 			(parsedBody.success ? parsedBody.data.status_message?.trim() : null) ||
-			`HTTP ${response.status}`;
+			`HTTP ${httpStatus}`;
 
-		if (response.status === 404 || bodyStatusCode === "404") {
+		if (httpStatus === 404 || bodyStatusCode === "404") {
 			return {
 				midtransOrderId: normalizedOrderId,
 				outcome: "not_found_on_gateway",
-				httpStatus: response.status,
+				httpStatus,
 				statusCode: bodyStatusCode ?? "404",
 				message: bodyMessage,
 				rawResponse: rawBody,
 			};
 		}
 
-		if (response.status === 412 || bodyStatusCode === "412") {
+		if (httpStatus === 412 || bodyStatusCode === "412") {
 			return {
 				midtransOrderId: normalizedOrderId,
 				outcome: "already_finalized",
-				httpStatus: response.status,
+				httpStatus,
 				statusCode: bodyStatusCode ?? "412",
 				message: bodyMessage,
 				rawResponse: rawBody,
@@ -634,7 +671,8 @@ export function createMidtransService(
 		}
 
 		if (
-			response.ok &&
+			httpStatus >= 200 &&
+			httpStatus < 300 &&
 			(!bodyStatusCode ||
 				bodyStatusCode === "200" ||
 				bodyStatusCode === "201" ||
@@ -643,8 +681,8 @@ export function createMidtransService(
 			return {
 				midtransOrderId: normalizedOrderId,
 				outcome: "cancelled",
-				httpStatus: response.status,
-				statusCode: bodyStatusCode ?? String(response.status),
+				httpStatus,
+				statusCode: bodyStatusCode ?? String(httpStatus),
 				message: bodyMessage,
 				rawResponse: rawBody,
 			};
@@ -653,7 +691,117 @@ export function createMidtransService(
 		return {
 			midtransOrderId: normalizedOrderId,
 			outcome: "failed",
-			httpStatus: response.status,
+			httpStatus,
+			statusCode: bodyStatusCode,
+			message: bodyMessage,
+			rawResponse: rawBody,
+		};
+	}
+
+	async function refundPaymentTransaction(
+		input: MidtransRefundRequest,
+	): Promise<MidtransRefundResult> {
+		const normalizedOrderId = input.midtransOrderId.trim();
+		const normalizedRefundKey = input.refundKey.trim();
+		const amount = Math.trunc(input.amountIdr);
+
+		const coreResult = await postMidtransCoreApi(
+			`${encodeURIComponent(normalizedOrderId)}/refund`,
+			{
+				refund_key: normalizedRefundKey,
+				amount,
+				reason: input.reason.trim().slice(0, 255),
+			},
+			"Permintaan refund ke Midtrans API melebihi batas waktu.",
+		);
+
+		if (!coreResult.ok) {
+			return {
+				midtransOrderId: normalizedOrderId,
+				refundKey: normalizedRefundKey,
+				outcome: "failed",
+				midtransRefundId: null,
+				bankConfirmedAt: null,
+				httpStatus: null,
+				statusCode: null,
+				message: coreResult.message,
+			};
+		}
+
+		const { httpStatus, rawBody } = coreResult;
+		const parsedBody = midtransRefundApiResponseSchema.safeParse(rawBody);
+		const bodyStatusCode =
+			parsedBody.success && parsedBody.data.status_code !== undefined
+				? String(parsedBody.data.status_code).trim()
+				: null;
+		const bodyMessage =
+			(parsedBody.success ? parsedBody.data.status_message?.trim() : null) ||
+			`HTTP ${httpStatus}`;
+
+		const rawRefundId = parsedBody.success
+			? (parsedBody.data.refund_chargeback_id ??
+				parsedBody.data.refund_chargeback_uuid)
+			: undefined;
+		const midtransRefundId =
+			rawRefundId !== undefined
+				? String(rawRefundId).trim().slice(0, 64)
+				: null;
+
+		const rawBankConfirmedAt = parsedBody.success
+			? parsedBody.data.bank_confirmed_at?.trim()
+			: undefined;
+		let bankConfirmedAt: Date | null = null;
+		if (rawBankConfirmedAt) {
+			const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawBankConfirmedAt);
+			const normalizedTs = rawBankConfirmedAt.includes("T")
+				? rawBankConfirmedAt
+				: rawBankConfirmedAt.replace(" ", "T");
+			const parsedDate = new Date(
+				hasTz ? normalizedTs : `${normalizedTs}+07:00`,
+			);
+			if (!Number.isNaN(parsedDate.getTime())) {
+				bankConfirmedAt = parsedDate;
+			}
+		}
+
+		const isSuccessStatus =
+			httpStatus >= 200 &&
+			httpStatus < 300 &&
+			(!bodyStatusCode ||
+				bodyStatusCode === "200" ||
+				bodyStatusCode === "201" ||
+				parsedBody.data?.transaction_status === "refund" ||
+				parsedBody.data?.transaction_status === "partial_refund");
+
+		if (isSuccessStatus) {
+			return {
+				midtransOrderId: normalizedOrderId,
+				refundKey: normalizedRefundKey,
+				outcome: bankConfirmedAt ? "confirmed" : "requested",
+				midtransRefundId,
+				bankConfirmedAt,
+				httpStatus,
+				statusCode: bodyStatusCode ?? String(httpStatus),
+				message: bodyMessage,
+				rawResponse: rawBody,
+			};
+		}
+
+		const isNonRetryableRejection =
+			httpStatus === 400 ||
+			httpStatus === 404 ||
+			httpStatus === 412 ||
+			bodyStatusCode === "400" ||
+			bodyStatusCode === "404" ||
+			bodyStatusCode === "412";
+
+		return {
+			midtransOrderId: normalizedOrderId,
+			refundKey: normalizedRefundKey,
+			outcome: isNonRetryableRejection ? "rejected" : "failed",
+			midtransRefundId,
+			bankConfirmedAt: null,
+			httpStatus,
 			statusCode: bodyStatusCode,
 			message: bodyMessage,
 			rawResponse: rawBody,
@@ -664,6 +812,7 @@ export function createMidtransService(
 		createSnapTransaction,
 		retryOrderPayment,
 		cancelPaymentTransaction,
+		refundPaymentTransaction,
 	};
 }
 

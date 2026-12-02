@@ -25,9 +25,10 @@ import {
 export type ImageUploadValue = ProductMediaItem;
 
 export interface ImageUploadProps {
-	purpose: "product" | "evidence";
+	purpose: "product" | "evidence" | "refund_proof";
 	categorySlug?: string;
 	orderId?: string;
+	returnRequestId?: string;
 	value: ImageUploadValue[];
 	onChange: (items: ImageUploadValue[]) => void;
 	defaultColorName?: string;
@@ -46,16 +47,28 @@ const ACCEPT_ATTR = ALLOWED_IMAGE_MIME_TYPES.join(",");
 const MAX_SIZE_MB = Math.round(MAX_IMAGE_SIZE_BYTES / (1024 * 1024));
 
 function buildSignaturePayload(
-	purpose: "product" | "evidence",
+	purpose: "product" | "evidence" | "refund_proof",
 	file: File,
 	categorySlug?: string,
 	orderId?: string,
+	returnRequestId?: string,
 ): UploadSignatureRequest | null {
 	if (purpose === "product") {
 		if (!categorySlug?.trim()) return null;
 		return {
 			purpose: "product",
 			categorySlug: categorySlug.trim(),
+			fileName: file.name,
+			mimeType: file.type as (typeof ALLOWED_IMAGE_MIME_TYPES)[number],
+			fileSize: file.size,
+		};
+	}
+
+	if (purpose === "refund_proof") {
+		if (!returnRequestId?.trim()) return null;
+		return {
+			purpose: "refund_proof",
+			returnRequestId: returnRequestId.trim(),
 			fileName: file.name,
 			mimeType: file.type as (typeof ALLOWED_IMAGE_MIME_TYPES)[number],
 			fileSize: file.size,
@@ -218,6 +231,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 	purpose,
 	categorySlug,
 	orderId,
+	returnRequestId,
 	value,
 	onChange,
 	defaultColorName = "",
@@ -234,7 +248,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 	const [uploadingItems, setUploadingItems] = useState<UploadingItem[]>([]);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-	const effectiveMaxFiles = maxFiles ?? (purpose === "product" ? 8 : 4);
+	const effectiveMaxFiles =
+		maxFiles ??
+		(purpose === "product" ? 8 : purpose === "refund_proof" ? 1 : 4);
 	const remainingSlots = Math.max(
 		0,
 		effectiveMaxFiles - value.length - uploadingItems.length,
@@ -271,7 +287,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 		const targetMissingMessage =
 			purpose === "product"
 				? "Pilih kategori produk (categorySlug) terlebih dahulu sebelum mengunggah foto."
-				: "ID pesanan (orderId) diperlukan untuk mengunggah bukti retur.";
+				: purpose === "refund_proof"
+					? "ID tiket retur (returnRequestId) diperlukan untuk mengunggah bukti transfer."
+					: "ID pesanan (orderId) diperlukan untuk mengunggah bukti retur.";
 
 		for (const file of files) {
 			const sigPayload = buildSignaturePayload(
@@ -279,6 +297,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 				file,
 				categorySlug,
 				orderId,
+				returnRequestId,
 			);
 			if (!sigPayload) {
 				setErrorMessage(targetMissingMessage);
@@ -409,7 +428,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 				<p className="font-display text-xs uppercase tracking-[0.12em] text-foreground">
 					{purpose === "product"
 						? "Upload Product Studio Photography"
-						: "Upload Return Evidence Photo"}
+						: purpose === "refund_proof"
+							? "Upload Bank Transfer Receipt"
+							: "Upload Return Evidence Photo"}
 				</p>
 				<p className="mt-1.5 text-xs text-muted-foreground">
 					JPEG, PNG, atau WEBP · Maks. {MAX_SIZE_MB} MB per foto · Tersisa{" "}

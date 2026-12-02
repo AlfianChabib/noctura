@@ -56,6 +56,36 @@ const midtransVaNumberSchema = z.looseObject({
 	va_number: z.string().optional(),
 });
 
+export const midtransRefundDetailSchema = z.looseObject({
+	refund_chargeback_id: z.union([z.string(), z.number().int()]).optional(),
+	refund_amount: z.union([z.string(), z.number()]).optional(),
+	reason: z.string().optional(),
+	refund_key: z.string().trim().max(64).optional(),
+	refund_method: z.string().optional(),
+	bank_confirmed_at: z.string().trim().optional(),
+	created_at: z.string().trim().optional(),
+});
+
+export type MidtransRefundDetail = z.infer<typeof midtransRefundDetailSchema>;
+
+export const midtransRefundApiResponseSchema = z.looseObject({
+	status_code: z.union([z.string(), z.number()]).optional(),
+	status_message: z.string().optional(),
+	transaction_id: z.string().optional(),
+	order_id: z.string().optional(),
+	gross_amount: z.union([z.string(), z.number()]).optional(),
+	transaction_status: z.string().optional(),
+	refund_chargeback_id: z.union([z.string(), z.number().int()]).optional(),
+	refund_chargeback_uuid: z.string().optional(),
+	refund_amount: z.union([z.string(), z.number()]).optional(),
+	refund_key: z.string().optional(),
+	bank_confirmed_at: z.string().optional(),
+});
+
+export type MidtransRefundApiResponse = z.infer<
+	typeof midtransRefundApiResponseSchema
+>;
+
 /**
  * Midtrans asynchronous webhook payload schema.
  * Uses `z.looseObject` (Zod v4 replacement for `.passthrough()`) so new Midtrans fields never fail validation.
@@ -96,6 +126,11 @@ export const midtransWebhookPayloadSchema = z.looseObject({
 	bill_key: z.string().trim().max(50).optional(),
 	biller_code: z.string().trim().max(20).optional(),
 	payment_code: z.string().trim().max(50).optional(),
+	refund_amount: z.union([z.string(), z.number()]).optional(),
+	refund_key: z.string().trim().max(64).optional(),
+	refund_chargeback_id: z.union([z.string(), z.number().int()]).optional(),
+	bank_confirmed_at: z.string().trim().optional(),
+	refunds: z.array(midtransRefundDetailSchema).optional(),
 });
 
 export type MidtransWebhookPayload = z.infer<
@@ -107,6 +142,8 @@ export type WebhookHandlingAction =
 	| "pending"
 	| "fraud_review"
 	| "cancelled"
+	| "refund_processing"
+	| "refund_confirmed"
 	| "ignored_out_of_order"
 	| "payment_attempt_closed";
 

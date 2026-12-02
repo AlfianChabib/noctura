@@ -2,6 +2,12 @@ import { z } from "zod";
 import type { PaginationMeta } from "@/shared/types/pagination";
 import { createPaginationQueryShape } from "./catalog";
 import type { ReturnWindowEvaluation } from "./orders";
+import type {
+	ManualBankInfoSnapshot,
+	RefundChannel,
+	RefundChannelEvaluation,
+	RefundStatus,
+} from "./refunds";
 import { courierCodeSchema } from "./shipping";
 import type { ShipmentDirection, ShipmentStatus } from "./tracking";
 
@@ -283,6 +289,19 @@ export interface RmaExchangeShipmentDto {
 	deliveredAt: string | null;
 }
 
+export interface RmaRefundSummaryDto {
+	id: string;
+	refundKey: string;
+	refundChannel: RefundChannel;
+	amountIdr: number;
+	status: RefundStatus;
+	midtransRefundId: string | null;
+	bankConfirmedAt: string | null;
+	manualBankInfo: ManualBankInfoSnapshot | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
 export interface RmaRequestDto {
 	id: string;
 	rmaNumber: string;
@@ -304,6 +323,7 @@ export interface RmaRequestDto {
 	reviewedBy: string | null;
 	orderItem: RmaOrderItemSnapshotDto | null;
 	exchangeShipment: RmaExchangeShipmentDto | null;
+	refund: RmaRefundSummaryDto | null;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -320,6 +340,7 @@ export interface OrderReturnsContextResponse {
 	returns: RmaRequestDto[];
 	replacementOptionsByOrderItemId: Record<string, ReplacementVariantOption[]>;
 	eligibleOrderItemIds: string[];
+	refundChannelEvaluation: RefundChannelEvaluation | null;
 }
 
 export interface RmaActionResponse {

@@ -18,6 +18,7 @@ import type {
 	ShipmentStatus,
 } from "@/shared/schemas/tracking";
 import type { ServiceActor } from "./common";
+import type { PaymentRefundRecord, RefundPaymentRecord } from "./refunds";
 
 export interface ReturnsOrderRecord {
 	id: string;
@@ -154,6 +155,12 @@ export interface ReturnsRepository {
 	findExchangeShipmentsByReturnIds(
 		returnIds: readonly string[],
 	): Promise<ReturnsExchangeShipmentRecord[]>;
+	findRefundsByReturnIds?(
+		returnIds: readonly string[],
+	): Promise<PaymentRefundRecord[]>;
+	findSettledPaymentByOrderId?(
+		orderId: string,
+	): Promise<RefundPaymentRecord | null>;
 	listAdminReturns(
 		query: AdminReturnsQuery,
 	): Promise<{ rows: ReturnsRecord[]; total: number }>;

@@ -1,11 +1,12 @@
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { type Database, db } from "@/db";
 import { productVariants, stockMovements } from "@/db/schema/catalog";
-import { shipments } from "@/db/schema/logistics";
+import { paymentRefunds, payments, shipments } from "@/db/schema/logistics";
 import { orderItems, orders, returnRequests } from "@/db/schema/orders";
 import { isStaffRole } from "@/lib/auth-access";
 import { lockProductVariantsAscending } from "@/server/lib/order-stock-mutations";
 import { buildPaginationMeta } from "@/server/lib/query-utils";
+import { evaluateRefundChannel } from "@/server/lib/refund-helpers";
 import {
 	assertRmaWindowEligibility,
 	buildExchangeOutboundShipmentInput,
@@ -263,6 +264,47 @@ export function createDrizzleReturnsRepository(
 						eq(shipments.direction, "exchange_outbound"),
 					),
 				);
+		},
+
+		async findRefundsByReturnIds(returnIds: readonly string[]) {
+			if (returnIds.length === 0) return [];
+			return database
+				.select()
+				.from(paymentRefunds)
+				.where(inArray(paymentRefunds.returnRequestId, [...returnIds]))
+				.orderBy(desc(paymentRefunds.createdAt));
+		},
+
+		async findSettledPaymentByOrderId(orderId: string) {
+			const [row] = await database
+				.select({
+					id: payments.id,
+					orderId: payments.orderId,
+					midtransOrderId: payments.midtransOrderId,
+					midtransTransactionId: payments.midtransTransactionId,
+					paymentType: payments.paymentType,
+					acquiringBank: payments.acquiringBank,
+					grossAmountIdr: payments.grossAmountIdr,
+					midtransStatus: payments.midtransStatus,
+					settledAt: payments.settledAt,
+					createdAt: payments.createdAt,
+				})
+				.from(payments)
+				.where(
+					and(
+						eq(payments.orderId, orderId),
+						inArray(payments.midtransStatus, [
+							"settlement",
+							"capture",
+							"partial_refund",
+							"refund",
+						]),
+					),
+				)
+				.orderBy(desc(payments.settledAt), desc(payments.createdAt))
+				.limit(1);
+
+			return row ?? null;
 		},
 
 		async listAdminReturns(
@@ -859,12 +901,16 @@ export function createReturnsService(
 		);
 		const returnIds = records.map((r) => r.id);
 
-		const [orderRows, itemRows, variantRows, shipmentRows] = await Promise.all([
-			repository.findOrdersByIds(orderIds),
-			repository.findOrderItemsByIds(orderItemIds),
-			repository.findVariantsByIds(replacementVariantIds),
-			repository.findExchangeShipmentsByReturnIds(returnIds),
-		]);
+		const [orderRows, itemRows, variantRows, shipmentRows, refundRows] =
+			await Promise.all([
+				repository.findOrdersByIds(orderIds),
+				repository.findOrderItemsByIds(orderItemIds),
+				repository.findVariantsByIds(replacementVariantIds),
+				repository.findExchangeShipmentsByReturnIds(returnIds),
+				repository.findRefundsByReturnIds
+					? repository.findRefundsByReturnIds(returnIds)
+					: Promise.resolve([]),
+			]);
 
 		const orderById = new Map(orderRows.map((o) => [o.id, o]));
 		const itemById = new Map(itemRows.map((i) => [i.id, i]));
@@ -879,6 +925,15 @@ export function createReturnsService(
 				)
 				.map((s) => [s.returnRequestId, s]),
 		);
+		const refundByReturnId = new Map<string, (typeof refundRows)[number]>();
+		for (const refund of refundRows) {
+			if (
+				refund.returnRequestId &&
+				!refundByReturnId.has(refund.returnRequestId)
+			) {
+				refundByReturnId.set(refund.returnRequestId, refund);
+			}
+		}
 
 		return records.map((record) =>
 			mapReturnRecordToDto(record, {
@@ -888,6 +943,7 @@ export function createReturnsService(
 					? (variantById.get(record.replacementVariantId) ?? null)
 					: null,
 				exchangeShipment: shipmentByReturnId.get(record.id) ?? null,
+				refund: refundByReturnId.get(record.id) ?? null,
 			}),
 		);
 	}
@@ -911,16 +967,21 @@ export function createReturnsService(
 			actor: ServiceActor,
 		): Promise<OrderReturnsContextResponse> {
 			const order = await loadAuthorizedOrder(orderId, actor, true);
-			const [outboundShipment, items, existingReturns] = await Promise.all([
-				repository.findOutboundShipmentByOrderId(order.id),
-				repository.findOrderItemsByOrderId(order.id),
-				repository.findReturnsByOrderId(order.id),
-			]);
+			const [outboundShipment, items, existingReturns, settledPayment] =
+				await Promise.all([
+					repository.findOutboundShipmentByOrderId(order.id),
+					repository.findOrderItemsByOrderId(order.id),
+					repository.findReturnsByOrderId(order.id),
+					repository.findSettledPaymentByOrderId
+						? repository.findSettledPaymentByOrderId(order.id)
+						: Promise.resolve(null),
+				]);
 
+			const referenceTime = now();
 			const windowEval = evaluateReturnWindow(
 				order.orderStatus,
 				outboundShipment?.deliveredAt,
-				now(),
+				referenceTime,
 			);
 
 			const itemVariants = await repository.findVariantsByIds(
@@ -979,6 +1040,9 @@ export function createReturnsService(
 				returns: hydratedReturns,
 				replacementOptionsByOrderItemId,
 				eligibleOrderItemIds,
+				refundChannelEvaluation: settledPayment
+					? evaluateRefundChannel(settledPayment, referenceTime)
+					: null,
 			};
 		},
 

@@ -1,7 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { payments, paymentWebhookLogs } from "@/db/schema/logistics";
+import {
+	paymentRefunds,
+	payments,
+	paymentWebhookLogs,
+} from "@/db/schema/logistics";
 import { orders } from "@/db/schema/orders";
 import { env } from "@/env";
 import type { DatabaseTransaction } from "@/server/types/common";
@@ -20,6 +24,8 @@ import {
 	commitOrderStockReservation,
 	releaseOrderStockBatch,
 } from "../lib/order-stock-mutations";
+import { parseMidtransTimestamp } from "../lib/refund-helpers";
+import { reconcileConfirmedRefundInTx } from "../lib/refund-reconciliation";
 import { ApiDomainError } from "../middleware/error-handler";
 
 const SHA512_HEX_REGEX = /^[0-9a-f]{128}$/i;
@@ -128,12 +134,97 @@ export function buildWebhookIdempotencyKey(
 	midtransOrderId: string,
 	transactionStatus: string,
 	statusCode: string | number,
+	options?: {
+		refundKey?: string | null;
+		refundChargebackId?: string | number | null;
+		refundAmount?: string | number | null;
+		bankConfirmed?: boolean;
+	},
 ): string {
 	const normalizedStatus = transactionStatus.trim().toLowerCase();
 	const normalizedCode = String(statusCode).trim();
-	return `${midtransOrderId.trim()}:${normalizedStatus}:${normalizedCode}`.slice(
-		0,
-		128,
+	const baseKey = `${midtransOrderId.trim()}:${normalizedStatus}:${normalizedCode}`;
+	if (normalizedStatus !== "refund" && normalizedStatus !== "partial_refund") {
+		return baseKey.slice(0, 128);
+	}
+
+	const refundRef =
+		options?.refundKey?.trim() ||
+		(options?.refundChargebackId !== undefined &&
+		options?.refundChargebackId !== null
+			? String(options.refundChargebackId).trim()
+			: "") ||
+		(options?.refundAmount !== undefined && options?.refundAmount !== null
+			? String(options.refundAmount).trim()
+			: "") ||
+		"default";
+	const stateFlag = options?.bankConfirmed ? "confirmed" : "pending";
+	const fullKey = `${baseKey}:${refundRef}:${stateFlag}`;
+	if (fullKey.length <= 128) {
+		return fullKey;
+	}
+	const digest = createHash("sha256")
+		.update(fullKey, "utf8")
+		.digest("hex")
+		.slice(0, 24);
+	return `${baseKey}:${digest}:${stateFlag}`.slice(0, 128);
+}
+
+interface ExtractedRefundWebhookContext {
+	refundKey: string | null;
+	midtransRefundId: string | null;
+	refundAmount: string | number | null;
+	bankConfirmedAtRaw: string | null;
+}
+
+function extractRefundWebhookContext(
+	payload: MidtransWebhookPayload,
+): ExtractedRefundWebhookContext {
+	const entries = payload.refunds ?? [];
+	const matchedEntry =
+		(payload.refund_key
+			? entries.find((entry) => entry.refund_key === payload.refund_key)
+			: undefined) ??
+		(payload.refund_chargeback_id !== undefined
+			? entries.find(
+					(entry) =>
+						String(entry.refund_chargeback_id) ===
+						String(payload.refund_chargeback_id),
+				)
+			: undefined) ??
+		entries[entries.length - 1];
+
+	const refundKey =
+		payload.refund_key?.trim() || matchedEntry?.refund_key?.trim() || null;
+	const rawRefundId =
+		payload.refund_chargeback_id ?? matchedEntry?.refund_chargeback_id;
+	const midtransRefundId =
+		rawRefundId !== undefined ? String(rawRefundId).trim().slice(0, 64) : null;
+	const refundAmount =
+		payload.refund_amount ?? matchedEntry?.refund_amount ?? null;
+	const bankConfirmedAtRaw =
+		payload.bank_confirmed_at?.trim() ||
+		matchedEntry?.bank_confirmed_at?.trim() ||
+		null;
+
+	return {
+		refundKey,
+		midtransRefundId,
+		refundAmount,
+		bankConfirmedAtRaw,
+	};
+}
+
+function isRefundEligiblePaymentState(payment: PaymentRow): boolean {
+	if (
+		payment.midtransStatus === "settlement" ||
+		payment.midtransStatus === "partial_refund" ||
+		payment.midtransStatus === "refund"
+	) {
+		return true;
+	}
+	return (
+		payment.midtransStatus === "capture" && payment.fraudStatus !== "challenge"
 	);
 }
 
@@ -252,10 +343,17 @@ export function createWebhookHandlerService(
 			const candidateKeys = resolveSignatureCandidateKeys(getSignatureKeys());
 			const txStatus = payload.transaction_status.trim().toLowerCase();
 			const statusCodeStr = String(payload.status_code).trim().slice(0, 10);
+			const refundContext = extractRefundWebhookContext(payload);
 			const canonicalKey = buildWebhookIdempotencyKey(
 				payload.order_id,
 				txStatus,
 				statusCodeStr,
+				{
+					refundKey: refundContext.refundKey,
+					refundChargebackId: refundContext.midtransRefundId,
+					refundAmount: refundContext.refundAmount,
+					bankConfirmed: Boolean(refundContext.bankConfirmedAtRaw),
+				},
 			);
 			const referenceTime = now();
 
@@ -401,6 +499,131 @@ export function createWebhookHandlerService(
 					rawResponse: payload,
 					updatedAt: referenceTime,
 				};
+
+				const isRefundTransition =
+					txStatus === "refund" || txStatus === "partial_refund";
+
+				// Refund notifications arrive on already-settled payments (`settlement`, `capture`, `partial_refund`, `refund`)
+				if (isRefundTransition) {
+					if (!isRefundEligiblePaymentState(paymentRow)) {
+						return {
+							status: "ok" as const,
+							idempotentReplay: false,
+							action: "ignored_out_of_order" as const,
+							midtransOrderId: payload.order_id,
+							orderId: orderRow.id,
+						};
+					}
+
+					const refundRows = await tx
+						.select()
+						.from(paymentRefunds)
+						.where(eq(paymentRefunds.paymentId, paymentRow.id))
+						.orderBy(desc(paymentRefunds.createdAt))
+						.for("update");
+
+					const matchedRefund =
+						(refundContext.refundKey
+							? refundRows.find(
+									(row) => row.refundKey === refundContext.refundKey,
+								)
+							: undefined) ??
+						(refundContext.midtransRefundId
+							? refundRows.find(
+									(row) =>
+										row.midtransRefundId === refundContext.midtransRefundId,
+								)
+							: undefined) ??
+						refundRows.find(
+							(row) =>
+								row.refundChannel === "midtrans_online" &&
+								(row.status === "requested" || row.status === "processing"),
+						);
+
+					const isBankConfirmed = Boolean(refundContext.bankConfirmedAtRaw);
+					const parsedBankConfirmedAt = isBankConfirmed
+						? parseMidtransTimestamp(
+								refundContext.bankConfirmedAtRaw,
+								referenceTime,
+							)
+						: null;
+
+					if (matchedRefund) {
+						if (isBankConfirmed) {
+							if (matchedRefund.status !== "confirmed") {
+								await tx
+									.update(paymentRefunds)
+									.set({
+										status: "confirmed",
+										bankConfirmedAt: parsedBankConfirmedAt ?? referenceTime,
+										midtransRefundId:
+											refundContext.midtransRefundId ??
+											matchedRefund.midtransRefundId,
+										updatedAt: referenceTime,
+									})
+									.where(eq(paymentRefunds.id, matchedRefund.id));
+							}
+
+							await reconcileConfirmedRefundInTx(tx, {
+								paymentId: paymentRow.id,
+								orderId: orderRow.id,
+								returnRequestId: matchedRefund.returnRequestId,
+								paymentGrossAmountIdr: paymentRow.grossAmountIdr,
+								now: referenceTime,
+							});
+						} else if (matchedRefund.status !== "confirmed") {
+							await tx
+								.update(paymentRefunds)
+								.set({
+									status: "processing",
+									midtransRefundId:
+										refundContext.midtransRefundId ??
+										matchedRefund.midtransRefundId,
+									updatedAt: referenceTime,
+								})
+								.where(eq(paymentRefunds.id, matchedRefund.id));
+						}
+					} else if (isBankConfirmed) {
+						await tx
+							.update(payments)
+							.set({
+								midtransStatus:
+									txStatus === "refund" ? "refund" : "partial_refund",
+								rawResponse: payload,
+								updatedAt: referenceTime,
+							})
+							.where(eq(payments.id, paymentRow.id));
+
+						await tx
+							.update(orders)
+							.set({
+								paymentStatus:
+									txStatus === "refund" ? "refunded" : "partial_refunded",
+								updatedAt: referenceTime,
+							})
+							.where(eq(orders.id, orderRow.id));
+					}
+
+					if (!matchedRefund || !isBankConfirmed) {
+						await tx
+							.update(payments)
+							.set({
+								rawResponse: payload,
+								updatedAt: referenceTime,
+							})
+							.where(eq(payments.id, paymentRow.id));
+					}
+
+					return {
+						status: "ok" as const,
+						idempotentReplay: false,
+						action: (isBankConfirmed
+							? "refund_confirmed"
+							: "refund_processing") as WebhookHandlingAction,
+						midtransOrderId: payload.order_id,
+						orderId: orderRow.id,
+					};
+				}
 
 				// Out-of-order guard: never regress terminal/settled payment states
 				if (isTerminalPaymentState(paymentRow)) {

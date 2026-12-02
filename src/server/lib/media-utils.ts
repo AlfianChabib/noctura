@@ -34,6 +34,9 @@ export function resolveImageKitFolder(input: UploadSignatureRequest): string {
 	if (input.purpose === "product") {
 		return `/products/${input.categorySlug}/`;
 	}
+	if (input.purpose === "refund_proof") {
+		return `/refunds/${input.returnRequestId}/`;
+	}
 	return `/evidence/${input.orderId}/`;
 }
 

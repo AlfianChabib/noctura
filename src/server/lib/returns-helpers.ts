@@ -1,4 +1,6 @@
+import { mapRefundRecordToSummaryDto } from "@/server/lib/refund-helpers";
 import { ApiDomainError } from "@/server/middleware/error-handler";
+import type { PaymentRefundRecord } from "@/server/types/refunds";
 import type {
 	ExchangeOutboundShipmentCreateInput,
 	ReturnsExchangeShipmentRecord,
@@ -148,6 +150,7 @@ export function mapReturnRecordToDto(
 		orderItem?: ReturnsOrderItemRecord | null;
 		replacementVariant?: ReturnsVariantRecord | null;
 		exchangeShipment?: ReturnsExchangeShipmentRecord | null;
+		refund?: PaymentRefundRecord | null;
 	} = {},
 ): RmaRequestDto {
 	return {
@@ -176,6 +179,9 @@ export function mapReturnRecordToDto(
 			: null,
 		exchangeShipment: relations.exchangeShipment
 			? mapExchangeShipmentToDto(relations.exchangeShipment)
+			: null,
+		refund: relations.refund
+			? mapRefundRecordToSummaryDto(relations.refund)
 			: null,
 		createdAt: record.createdAt.toISOString(),
 		updatedAt: record.updatedAt.toISOString(),

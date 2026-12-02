@@ -72,6 +72,11 @@ export const uploadSignatureRequestSchema = z.discriminatedUnion("purpose", [
 		orderId: z.uuid({ error: "Invalid order ID format." }),
 		...uploadSignatureBaseShape,
 	}),
+	z.object({
+		purpose: z.literal("refund_proof"),
+		returnRequestId: z.uuid({ error: "Invalid return request ID format." }),
+		...uploadSignatureBaseShape,
+	}),
 ]);
 
 export type UploadSignatureRequest = z.infer<

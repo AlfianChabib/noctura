@@ -24,6 +24,31 @@ export interface MidtransCancelResult {
 	rawResponse?: unknown;
 }
 
+export interface MidtransRefundRequest {
+	midtransOrderId: string;
+	refundKey: string;
+	amountIdr: number;
+	reason: string;
+}
+
+export type MidtransRefundOutcome =
+	| "requested"
+	| "confirmed"
+	| "rejected"
+	| "failed";
+
+export interface MidtransRefundResult {
+	midtransOrderId: string;
+	refundKey: string;
+	outcome: MidtransRefundOutcome;
+	midtransRefundId: string | null;
+	bankConfirmedAt: Date | null;
+	httpStatus: number | null;
+	statusCode: string | null;
+	message: string;
+	rawResponse?: unknown;
+}
+
 export interface MidtransServiceDeps {
 	db?: Database;
 	fetchFn?: typeof fetch;
@@ -78,4 +103,7 @@ export interface MidtransService extends SnapPaymentGateway {
 	cancelPaymentTransaction(
 		midtransOrderId: string,
 	): Promise<MidtransCancelResult>;
+	refundPaymentTransaction(
+		input: MidtransRefundRequest,
+	): Promise<MidtransRefundResult>;
 }

@@ -5,6 +5,10 @@ import {
 	validateWithZodSchema,
 } from "@/components/form";
 import {
+	type ManualBankAccountInput,
+	manualBankAccountSchema,
+} from "@/shared/schemas/refunds";
+import {
 	type CreateRmaRequestInput,
 	createRmaRequestSchema,
 	type ShipBackRmaInput,
@@ -13,6 +17,7 @@ import {
 
 export type RmaRequestFormValues = CreateRmaRequestInput;
 export type ShipBackFormValues = ShipBackRmaInput;
+export type ManualBankFormValues = ManualBankAccountInput;
 
 export { formatFieldErrors };
 
@@ -65,6 +70,31 @@ export const shipBackFormOpts = formOptions({
 	defaultValues: createEmptyShipBackFormValues(),
 	validators: {
 		onSubmit: ({ value }) => validateShipBackWithZod(value),
+	},
+});
+
+export function createEmptyManualBankFormValues(
+	initial?: Partial<ManualBankFormValues>,
+): ManualBankFormValues {
+	return {
+		bankName: initial?.bankName ?? "BCA",
+		accountNumber: initial?.accountNumber ?? "",
+		accountHolderName: initial?.accountHolderName ?? "",
+	};
+}
+
+export function validateManualBankWithZod(value: ManualBankFormValues) {
+	return validateWithZodSchema(
+		manualBankAccountSchema,
+		value,
+		"Periksa kembali data rekening bank tujuan.",
+	);
+}
+
+export const manualBankFormOpts = formOptions({
+	defaultValues: createEmptyManualBankFormValues(),
+	validators: {
+		onSubmit: ({ value }) => validateManualBankWithZod(value),
 	},
 });
 

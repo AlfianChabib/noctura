@@ -87,6 +87,13 @@ export function createMediaService(deps: MediaServiceDeps = {}) {
 							"Akses ditolak: hanya merchandiser atau admin yang dapat mengunggah media produk.",
 					});
 				}
+			} else if (input.purpose === "refund_proof") {
+				if (actor.role !== "admin") {
+					throw new HTTPException(403, {
+						message:
+							"Akses ditolak: hanya admin yang dapat mengunggah bukti transfer bank refund.",
+					});
+				}
 			} else {
 				await verifyOrderOwnership(input.orderId, actor);
 			}

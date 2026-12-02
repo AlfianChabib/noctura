@@ -103,6 +103,14 @@ function AdminLayout() {
 								Catalog
 							</Link>
 							<Link
+								to="/admin/returns"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
+							>
+								<Headphones className="h-3.5 w-3.5" />
+								RMA &amp; Refunds
+							</Link>
+							<Link
 								to="/"
 								className="hover:text-foreground transition-colors flex items-center gap-1.5"
 							>
@@ -158,10 +166,14 @@ function AdminLayout() {
 						<Package className="h-3.5 w-3.5" />
 						Orders & Logistics
 					</span>
-					<span className="flex items-center gap-1.5">
+					<Link
+						to="/admin/returns"
+						activeProps={{ className: "text-foreground font-medium" }}
+						className="flex items-center gap-1.5 hover:text-foreground transition-colors whitespace-nowrap"
+					>
 						<Headphones className="h-3.5 w-3.5" />
-						Customer Care & RMA
-					</span>
+						Customer Care &amp; RMA
+					</Link>
 					<span className="flex items-center gap-1.5">
 						<Users className="h-3.5 w-3.5" />
 						Staff Directory
