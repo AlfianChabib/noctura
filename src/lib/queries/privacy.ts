@@ -12,14 +12,20 @@ import {
 import type {
 	AdminDsrQueueQuery,
 	AdminDsrQueueResponse,
+	AnonymizeAccountResponse,
 	CreateDsrRequestInput,
 	CreateDsrRequestResponse,
 	CustomerPrivacyOverviewResponse,
 	DsrEscalationSweepResponse,
+	ExecuteAnonymizationInput,
+	MaskExpiredOrdersInput,
+	MaskExpiredOrdersResponse,
 	PortabilityExportInput,
 	PortabilityExportResponse,
 	RecordConsentsInput,
 	RecordConsentsResponse,
+	UpdateAdminDsrResponse,
+	UpdateAdminDsrStatusInput,
 } from "@/shared/schemas/privacy";
 
 export const privacyKeys = {
@@ -237,6 +243,87 @@ export function useCheckDsrEscalationsMutation() {
 			await queryClient.invalidateQueries({
 				queryKey: privacyKeys.all,
 			});
+		},
+	});
+}
+
+export function useUpdateAdminDsrStatusMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async ({
+			dsrId,
+			payload,
+		}: {
+			dsrId: string;
+			payload: UpdateAdminDsrStatusInput;
+		}): Promise<UpdateAdminDsrResponse> => {
+			const res = await api.admin.privacy.dsr[":id"].$patch({
+				param: { id: dsrId },
+				json: payload,
+			});
+			if (!res.ok) {
+				throw await parsePrivacyApiError(
+					res,
+					"Gagal memperbarui status tiket DSR.",
+				);
+			}
+			return (await res.json()) as UpdateAdminDsrResponse;
+		},
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({
+				queryKey: privacyKeys.all,
+			});
+		},
+	});
+}
+
+export function useAnonymizeByDsrMutation() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: async ({
+			dsrId,
+			payload = {},
+		}: {
+			dsrId: string;
+			payload?: ExecuteAnonymizationInput;
+		}): Promise<AnonymizeAccountResponse> => {
+			const res = await api.admin.privacy.dsr[":id"].anonymize.$post({
+				param: { id: dsrId },
+				json: payload,
+			});
+			if (!res.ok) {
+				throw await parsePrivacyApiError(
+					res,
+					"Gagal mengeksekusi anonimisasi akun UU PDP.",
+				);
+			}
+			return (await res.json()) as AnonymizeAccountResponse;
+		},
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({
+				queryKey: privacyKeys.all,
+			});
+		},
+	});
+}
+
+export function useMaskExpiredOrdersMutation() {
+	return useMutation({
+		mutationFn: async (
+			payload: MaskExpiredOrdersInput = { dryRun: false },
+		): Promise<MaskExpiredOrdersResponse> => {
+			const res = await api.admin.privacy.orders["mask-expired"].$post({
+				json: payload,
+			});
+			if (!res.ok) {
+				throw await parsePrivacyApiError(
+					res,
+					"Gagal melakukan masking pesanan historis pasca-H+7.",
+				);
+			}
+			return (await res.json()) as MaskExpiredOrdersResponse;
 		},
 	});
 }

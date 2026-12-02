@@ -366,3 +366,92 @@ export interface DsrEscalationSweepResponse {
 	escalatedCount: number;
 	tickets: DsrEscalationSweepItem[];
 }
+
+export const dsrIdParamsSchema = z.strictObject({
+	id: z.uuid({ error: "DSR ID harus berupa UUID yang valid." }),
+});
+
+export type DsrIdParams = z.infer<typeof dsrIdParamsSchema>;
+
+export const userIdParamsSchema = z.strictObject({
+	userId: z.uuid({ error: "User ID harus berupa UUID yang valid." }),
+});
+
+export type UserIdParams = z.infer<typeof userIdParamsSchema>;
+
+export const executeAnonymizationInputSchema = z.strictObject({
+	resolutionNotes: z
+		.string()
+		.trim()
+		.max(1000, "Catatan audit maksimal 1000 karakter.")
+		.optional(),
+});
+
+export type ExecuteAnonymizationInput = z.infer<
+	typeof executeAnonymizationInputSchema
+>;
+
+export const ADMIN_MUTABLE_DSR_STATUSES = [
+	"verifying",
+	"in_progress",
+	"completed",
+	"rejected",
+] as const;
+
+export const updateAdminDsrStatusInputSchema = z.strictObject({
+	status: z.enum(ADMIN_MUTABLE_DSR_STATUSES, {
+		error:
+			"Status pembaruan DSR harus berupa: verifying, in_progress, completed, atau rejected.",
+	}),
+	resolutionNotes: z
+		.string()
+		.trim()
+		.max(1000, "Catatan resolusi maksimal 1000 karakter.")
+		.optional(),
+});
+
+export type UpdateAdminDsrStatusInput = z.infer<
+	typeof updateAdminDsrStatusInputSchema
+>;
+
+export const maskExpiredOrdersInputSchema = z.strictObject({
+	dryRun: z.boolean().default(false),
+});
+
+export type MaskExpiredOrdersInput = z.infer<
+	typeof maskExpiredOrdersInputSchema
+>;
+
+export interface AnonymizationAuditSummary {
+	deletedSessionsCount: number;
+	deletedAccountsCount: number;
+	deletedAddressesCount: number;
+	deletedCartsCount: number;
+	deletedWishlistsCount: number;
+	deletedVerificationsCount: number;
+	unlinkedOrdersCount: number;
+	maskedOrdersCount: number;
+	retainedUnmaskedOrdersCount: number;
+	unlinkedReturnRequestsCount: number;
+	completedDsrIds: string[];
+}
+
+export interface AnonymizeAccountResponse {
+	userId: string;
+	anonymizedEmail: string;
+	deletedAt: string;
+	dsrTicket: AdminDsrQueueItemDto | null;
+	audit: AnonymizationAuditSummary;
+}
+
+export interface UpdateAdminDsrResponse {
+	request: AdminDsrQueueItemDto;
+}
+
+export interface MaskExpiredOrdersResponse {
+	dryRun: boolean;
+	checkedAt: string;
+	scannedCount: number;
+	maskedCount: number;
+	maskedOrderNumbers: string[];
+}

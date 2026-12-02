@@ -5,9 +5,12 @@ import {
 	CheckCircle2,
 	Clock,
 	PackageCheck,
+	ShieldAlert,
 	ShieldCheck,
 	Truck,
+	UserX,
 } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +23,10 @@ import {
 import { CATALOG_PRODUCTS } from "@/data/catalog";
 import {
 	useAdminDsrQueueQuery,
+	useAnonymizeByDsrMutation,
 	useCheckDsrEscalationsMutation,
+	useMaskExpiredOrdersMutation,
+	useUpdateAdminDsrStatusMutation,
 } from "@/lib/queries/privacy";
 import { toastActions } from "@/store/toast.store";
 
@@ -36,6 +42,12 @@ function AdminDashboardPage() {
 		canMonitorDsr,
 	);
 	const escalationMutation = useCheckDsrEscalationsMutation();
+	const updateDsrMutation = useUpdateAdminDsrStatusMutation();
+	const anonymizeByDsrMutation = useAnonymizeByDsrMutation();
+	const maskExpiredOrdersMutation = useMaskExpiredOrdersMutation();
+	const [confirmAnonymizeId, setConfirmAnonymizeId] = useState<string | null>(
+		null,
+	);
 
 	const handleRunEscalationSweep = async () => {
 		try {
@@ -47,6 +59,60 @@ function AdminDashboardPage() {
 		} catch (err) {
 			toastActions.error(
 				"Gagal Memeriksa Eskalasi DSR",
+				err instanceof Error ? err.message : "Terjadi kesalahan.",
+			);
+		}
+	};
+
+	const handleRunMaskExpiredSweep = async () => {
+		try {
+			const res = await maskExpiredOrdersMutation.mutateAsync({
+				dryRun: false,
+			});
+			toastActions.success(
+				"Masking Pesanan Pasca-H+7 Selesai",
+				`${res.maskedCount} dari ${res.scannedCount} pesanan unlinked telah di-masking.`,
+			);
+		} catch (err) {
+			toastActions.error(
+				"Gagal Masking Pesanan Historis",
+				err instanceof Error ? err.message : "Terjadi kesalahan.",
+			);
+		}
+	};
+
+	const handleUpdateDsrStatus = async (
+		dsrId: string,
+		status: "in_progress" | "completed" | "rejected",
+	) => {
+		try {
+			await updateDsrMutation.mutateAsync({
+				dsrId,
+				payload: { status },
+			});
+			toastActions.success(
+				"Status Tiket DSR Diperbarui",
+				`Tiket berhasil diubah ke status ${status}.`,
+			);
+		} catch (err) {
+			toastActions.error(
+				"Gagal Memperbarui Status DSR",
+				err instanceof Error ? err.message : "Terjadi kesalahan.",
+			);
+		}
+	};
+
+	const handleConfirmAnonymize = async (dsrId: string) => {
+		try {
+			const res = await anonymizeByDsrMutation.mutateAsync({ dsrId });
+			setConfirmAnonymizeId(null);
+			toastActions.success(
+				"Anonimisasi Akun Selesai (UU PDP & UU KUP)",
+				`Akun dipseudonimisasi ke ${res.anonymizedEmail}. ${res.audit.unlinkedOrdersCount} pesanan diputus tautan (${res.audit.maskedOrdersCount} di-masking pasca-H+7).`,
+			);
+		} catch (err) {
+			toastActions.error(
+				"Gagal Mengeksekusi Anonimisasi Akun",
 				err instanceof Error ? err.message : "Terjadi kesalahan.",
 			);
 		}
@@ -277,17 +343,30 @@ function AdminDashboardPage() {
 							</CardDescription>
 						</div>
 						{role === "admin" && (
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								disabled={escalationMutation.isPending}
-								onClick={() => void handleRunEscalationSweep()}
-								className="rounded-none text-xs uppercase tracking-wider self-start sm:self-auto"
-							>
-								<AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
-								<span>Cek Eskalasi H-24j</span>
-							</Button>
+							<div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={maskExpiredOrdersMutation.isPending}
+									onClick={() => void handleRunMaskExpiredSweep()}
+									className="rounded-none text-xs uppercase tracking-wider"
+								>
+									<ShieldAlert className="h-3.5 w-3.5 mr-1.5" />
+									<span>Masking Order Pasca-H+7</span>
+								</Button>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={escalationMutation.isPending}
+									onClick={() => void handleRunEscalationSweep()}
+									className="rounded-none text-xs uppercase tracking-wider"
+								>
+									<AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
+									<span>Cek Eskalasi H-24j</span>
+								</Button>
+							</div>
 						)}
 					</CardHeader>
 					<CardContent className="space-y-4 text-xs">
@@ -339,7 +418,7 @@ function AdminDashboardPage() {
 										{dsrQueueQuery.data.items.map((ticket) => (
 											<div
 												key={ticket.id}
-												className="p-3 flex flex-wrap items-center justify-between gap-2"
+												className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
 											>
 												<div className="space-y-0.5">
 													<p className="font-medium text-foreground">
@@ -353,19 +432,98 @@ function AdminDashboardPage() {
 														)}
 													</p>
 												</div>
-												<Badge
-													variant={
-														ticket.slaState === "breached"
-															? "danger"
-															: ticket.slaState === "warning_24h"
-																? "warning"
-																: "outline"
-													}
-													className="font-mono text-[10px] uppercase gap-1"
-												>
-													<Clock className="h-3 w-3" />
-													<span>Sisa {ticket.remainingHours} jam</span>
-												</Badge>
+												<div className="flex flex-wrap items-center gap-2">
+													<Badge
+														variant={
+															ticket.slaState === "breached"
+																? "danger"
+																: ticket.slaState === "warning_24h"
+																	? "warning"
+																	: "outline"
+														}
+														className="font-mono text-[10px] uppercase gap-1"
+													>
+														<Clock className="h-3 w-3" />
+														<span>Sisa {ticket.remainingHours} jam</span>
+													</Badge>
+
+													{ticket.status === "submitted" && (
+														<Button
+															type="button"
+															variant="outline"
+															size="sm"
+															disabled={updateDsrMutation.isPending}
+															onClick={() =>
+																void handleUpdateDsrStatus(
+																	ticket.id,
+																	"in_progress",
+																)
+															}
+															className="rounded-none h-7 text-[10px] uppercase tracking-wider"
+														>
+															Proses
+														</Button>
+													)}
+
+													{ticket.requestType !== "erasure" && (
+														<Button
+															type="button"
+															variant="outline"
+															size="sm"
+															disabled={updateDsrMutation.isPending}
+															onClick={() =>
+																void handleUpdateDsrStatus(
+																	ticket.id,
+																	"completed",
+																)
+															}
+															className="rounded-none h-7 text-[10px] uppercase tracking-wider"
+														>
+															Selesaikan
+														</Button>
+													)}
+
+													{role === "admin" &&
+														ticket.requestType === "erasure" &&
+														ticket.userId &&
+														(confirmAnonymizeId === ticket.id ? (
+															<div className="flex items-center gap-1.5">
+																<Button
+																	type="button"
+																	variant="outline"
+																	size="sm"
+																	disabled={anonymizeByDsrMutation.isPending}
+																	onClick={() =>
+																		void handleConfirmAnonymize(ticket.id)
+																	}
+																	className="rounded-none h-7 text-[10px] uppercase tracking-wider border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90"
+																>
+																	<UserX className="h-3 w-3 mr-1" />
+																	<span>Konfirmasi Anonimisasi</span>
+																</Button>
+																<Button
+																	type="button"
+																	variant="ghost"
+																	size="sm"
+																	onClick={() => setConfirmAnonymizeId(null)}
+																	className="rounded-none h-7 text-[10px] uppercase tracking-wider"
+																>
+																	Batal
+																</Button>
+															</div>
+														) : (
+															<Button
+																type="button"
+																variant="outline"
+																size="sm"
+																onClick={() => setConfirmAnonymizeId(ticket.id)}
+																className="rounded-none h-7 text-[10px] uppercase tracking-wider border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+															>
+																<UserX className="h-3 w-3 mr-1" />
+																<span>Anonimkan Akun</span>
+															</Button>
+														))}
+												</div>
 											</div>
 										))}
 									</div>

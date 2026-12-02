@@ -1,0 +1,2 @@
+ALTER TABLE "data_subject_requests" ADD COLUMN IF NOT EXISTS "request_reason" text;--> statement-breakpoint
+ALTER TABLE "data_subject_requests" ADD COLUMN IF NOT EXISTS "escalation_alert_sent_at" timestamp with time zone;

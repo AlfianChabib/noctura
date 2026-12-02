@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1bc836af-3d21-419d-a2ca-d845623e9919",
+  "prevIds": [
+    "89da770d-8ec9-4339-a3f1-618477ace8d6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "data_subject_requests",
+        "request_reason"
+      ],
+      "writes": [
+        "s|col|public.data_subject_requests.request_reason",
+        "n|col|public.data_subject_requests.request_reason",
+        "e|col|public.data_subject_requests.request_reason"
+      ],
+      "reads": [
+        "n|tbl|public.data_subject_requests",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "data_subject_requests",
+        "escalation_alert_sent_at"
+      ],
+      "writes": [
+        "s|col|public.data_subject_requests.escalation_alert_sent_at",
+        "n|col|public.data_subject_requests.escalation_alert_sent_at",
+        "e|col|public.data_subject_requests.escalation_alert_sent_at"
+      ],
+      "reads": [
+        "n|tbl|public.data_subject_requests",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_subject_requests",
+        "name": "request_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "data_subject_requests",
+        "name": "escalation_alert_sent_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -32,8 +32,8 @@ export const Route = createFileRoute("/_admin")({
 			});
 		}
 
-		// 2. If banned, deny access
-		if (session.user.banned) {
+		// 2. If banned or anonymized/deleted, deny access
+		if (session.user.banned || session.user.deletedAt) {
 			throw redirect({
 				to: "/unauthorized",
 			});

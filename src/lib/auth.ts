@@ -3,8 +3,11 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { users } from "@/db/schema/auth";
+import { isAnonymizedEmail } from "@/server/lib/anonymization-helpers";
 import {
 	extractRequestAuditMetadata,
 	parseRegistrationConsentsHeader,
@@ -94,8 +97,69 @@ export const auth = betterAuth({
 		}),
 		tanstackStartCookies(),
 	],
+	databaseHooks: {
+		session: {
+			create: {
+				before: async (session) => {
+					const [userRow] = await db
+						.select({
+							deletedAt: users.deletedAt,
+							banned: users.banned,
+						})
+						.from(users)
+						.where(eq(users.id, session.userId))
+						.limit(1);
+
+					if (!userRow || userRow.deletedAt !== null) {
+						throw new APIError("FORBIDDEN", {
+							message:
+								"Akun ini telah dianonimkan secara permanen dan tidak dapat digunakan untuk login.",
+						});
+					}
+
+					if (userRow.banned) {
+						throw new APIError("FORBIDDEN", {
+							message: "Akun Anda telah dinonaktifkan.",
+						});
+					}
+				},
+			},
+		},
+	},
 	hooks: {
 		before: createAuthMiddleware(async (ctx) => {
+			if (ctx.path.startsWith("/sign-in")) {
+				const bodyEmail =
+					ctx.body &&
+					typeof ctx.body === "object" &&
+					"email" in ctx.body &&
+					typeof ctx.body.email === "string"
+						? ctx.body.email.trim().toLowerCase()
+						: null;
+
+				if (bodyEmail) {
+					if (isAnonymizedEmail(bodyEmail)) {
+						throw new APIError("FORBIDDEN", {
+							message:
+								"Akun ini telah dianonimkan secara permanen dan tidak dapat digunakan untuk login.",
+						});
+					}
+					const [existingUser] = await db
+						.select({ deletedAt: users.deletedAt })
+						.from(users)
+						.where(eq(users.email, bodyEmail))
+						.limit(1);
+
+					if (existingUser?.deletedAt !== null && existingUser !== undefined) {
+						throw new APIError("FORBIDDEN", {
+							message:
+								"Akun ini telah dianonimkan secara permanen dan tidak dapat digunakan untuk login.",
+						});
+					}
+				}
+				return;
+			}
+
 			if (ctx.path !== "/sign-up/email") {
 				return;
 			}

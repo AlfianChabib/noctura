@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated")({
 			});
 		}
 
-		if (session.user.banned) {
+		if (session.user.banned || session.user.deletedAt) {
 			throw redirect({
 				to: "/auth/login",
 				search: { redirect: location.href },
