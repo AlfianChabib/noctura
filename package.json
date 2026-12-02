@@ -20,7 +20,7 @@
     "deploy:dev": "npm run build:dev && wrangler deploy --env development",
     "deploy:prod": "npm run build:prod && wrangler deploy --env production",
     "cf:secrets": "wrangler secret bulk .env",
-    "cf:secrets:prod": "wrangler secret bulk .env --env production",
+    "cf:secrets:prod": "wrangler secret bulk .env.production.local --env production",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:prod": "tsx scripts/db-migrate-prod.ts",
