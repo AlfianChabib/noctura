@@ -34,6 +34,7 @@ import { Route as AdminAdminProductsIndexRouteImport } from './routes/_admin/adm
 import { Route as AdminAdminProductsNewRouteImport } from './routes/_admin/admin/products/new'
 import { Route as AdminAdminReturnsIndexRouteImport } from './routes/_admin/admin/returns/index'
 import { Route as AdminAdminReturnsIdRouteImport } from './routes/_admin/admin/returns/$id'
+import { Route as AdminAdminUsersIndexRouteImport } from './routes/_admin/admin/users/index'
 import { Route as AuthenticatedOrdersIdIndexRouteImport } from './routes/_authenticated/orders/$id/index'
 import { Route as AuthenticatedOrdersIdReturnRouteImport } from './routes/_authenticated/orders/$id/return'
 import { Route as AuthenticatedOrdersOrderIdSuccessRouteImport } from './routes/_authenticated/orders/$orderId/success'
@@ -164,6 +165,11 @@ const AdminAdminReturnsIdRoute = AdminAdminReturnsIdRouteImport.update({
   path: '/admin/returns/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAdminUsersIndexRoute = AdminAdminUsersIndexRouteImport.update({
+  id: '/admin/users/',
+  path: '/admin/users/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AuthenticatedOrdersIdIndexRoute =
   AuthenticatedOrdersIdIndexRouteImport.update({
     id: '/orders/$id/',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/admin/privacy/': typeof AdminAdminPrivacyIndexRoute
   '/admin/products/': typeof AdminAdminProductsIndexRoute
   '/admin/returns/': typeof AdminAdminReturnsIndexRoute
+  '/admin/users/': typeof AdminAdminUsersIndexRoute
   '/orders/$id/': typeof AuthenticatedOrdersIdIndexRoute
   '/admin/products/$id/edit': typeof AdminAdminProductsIdEditRoute
 }
@@ -244,6 +251,7 @@ export interface FileRoutesByTo {
   '/admin/privacy': typeof AdminAdminPrivacyIndexRoute
   '/admin/products': typeof AdminAdminProductsIndexRoute
   '/admin/returns': typeof AdminAdminReturnsIndexRoute
+  '/admin/users': typeof AdminAdminUsersIndexRoute
   '/orders/$id': typeof AuthenticatedOrdersIdIndexRoute
   '/admin/products/$id/edit': typeof AdminAdminProductsIdEditRoute
 }
@@ -276,6 +284,7 @@ export interface FileRoutesById {
   '/_admin/admin/privacy/': typeof AdminAdminPrivacyIndexRoute
   '/_admin/admin/products/': typeof AdminAdminProductsIndexRoute
   '/_admin/admin/returns/': typeof AdminAdminReturnsIndexRoute
+  '/_admin/admin/users/': typeof AdminAdminUsersIndexRoute
   '/_authenticated/orders/$id/': typeof AuthenticatedOrdersIdIndexRoute
   '/_admin/admin/products/$id/edit': typeof AdminAdminProductsIdEditRoute
 }
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/admin/privacy/'
     | '/admin/products/'
     | '/admin/returns/'
+    | '/admin/users/'
     | '/orders/$id/'
     | '/admin/products/$id/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -336,6 +346,7 @@ export interface FileRouteTypes {
     | '/admin/privacy'
     | '/admin/products'
     | '/admin/returns'
+    | '/admin/users'
     | '/orders/$id'
     | '/admin/products/$id/edit'
   id:
@@ -367,6 +378,7 @@ export interface FileRouteTypes {
     | '/_admin/admin/privacy/'
     | '/_admin/admin/products/'
     | '/_admin/admin/returns/'
+    | '/_admin/admin/users/'
     | '/_authenticated/orders/$id/'
     | '/_admin/admin/products/$id/edit'
   fileRoutesById: FileRoutesById
@@ -562,6 +574,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminReturnsIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/admin/users/': {
+      id: '/_admin/admin/users/'
+      path: '/admin/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminAdminUsersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_authenticated/orders/$id/': {
       id: '/_authenticated/orders/$id/'
       path: '/orders/$id'
@@ -603,6 +622,7 @@ interface AdminRouteChildren {
   AdminAdminPrivacyIndexRoute: typeof AdminAdminPrivacyIndexRoute
   AdminAdminProductsIndexRoute: typeof AdminAdminProductsIndexRoute
   AdminAdminReturnsIndexRoute: typeof AdminAdminReturnsIndexRoute
+  AdminAdminUsersIndexRoute: typeof AdminAdminUsersIndexRoute
   AdminAdminProductsIdEditRoute: typeof AdminAdminProductsIdEditRoute
 }
 
@@ -616,6 +636,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAdminPrivacyIndexRoute: AdminAdminPrivacyIndexRoute,
   AdminAdminProductsIndexRoute: AdminAdminProductsIndexRoute,
   AdminAdminReturnsIndexRoute: AdminAdminReturnsIndexRoute,
+  AdminAdminUsersIndexRoute: AdminAdminUsersIndexRoute,
   AdminAdminProductsIdEditRoute: AdminAdminProductsIdEditRoute,
 }
 

@@ -3,6 +3,7 @@ import {
 	boolean,
 	index,
 	integer,
+	jsonb,
 	numeric,
 	pgEnum,
 	pgTable,
@@ -246,4 +247,39 @@ export const dataSubjectRequests = pgTable(
 		completedAt: timestamp("completed_at", { withTimezone: true }),
 	},
 	(t) => [index("dsr_status_deadline_idx").on(t.status, t.deadlineAt.asc())],
+);
+
+// 8. admin_audit_logs Table (RBAC, Ban & Impersonation Audit Trail)
+
+export const adminAuditActionEnum = pgEnum("admin_audit_action", [
+	"set_role",
+	"ban_user",
+	"unban_user",
+	"impersonate_start",
+	"impersonate_stop",
+]);
+
+export const adminAuditLogs = pgTable(
+	"admin_audit_logs",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		actorId: uuid("actor_id").references(() => users.id, {
+			onDelete: "set null",
+		}),
+		targetUserId: uuid("target_user_id").references(() => users.id, {
+			onDelete: "set null",
+		}),
+		action: adminAuditActionEnum("action").notNull(),
+		details: jsonb("details").$type<Record<string, unknown>>(),
+		ipAddress: varchar("ip_address", { length: 45 }),
+		userAgent: text("user_agent"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(t) => [
+		index("admin_audit_logs_created_idx").on(t.createdAt.desc()),
+		index("admin_audit_logs_actor_idx").on(t.actorId),
+		index("admin_audit_logs_target_idx").on(t.targetUserId),
+	],
 );

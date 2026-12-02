@@ -138,6 +138,16 @@ function AdminLayout() {
 									Privacy &amp; DSR
 								</Link>
 							)}
+							{role === "admin" && (
+								<Link
+									to="/admin/users"
+									activeProps={{ className: "text-foreground font-medium" }}
+									className="hover:text-foreground transition-colors flex items-center gap-1.5"
+								>
+									<Users className="h-3.5 w-3.5" />
+									Users
+								</Link>
+							)}
 							<Link
 								to="/"
 								className="hover:text-foreground transition-colors flex items-center gap-1.5"
@@ -224,10 +234,21 @@ function AdminLayout() {
 							Privacy &amp; DSR (UU PDP)
 						</Link>
 					)}
-					<span className="flex items-center gap-1.5">
-						<Users className="h-3.5 w-3.5" />
-						Staff Directory
-					</span>
+					{role === "admin" ? (
+						<Link
+							to="/admin/users"
+							activeProps={{ className: "text-foreground font-medium" }}
+							className="flex items-center gap-1.5 hover:text-foreground transition-colors whitespace-nowrap"
+						>
+							<Users className="h-3.5 w-3.5" />
+							Users &amp; RBAC
+						</Link>
+					) : (
+						<span className="flex items-center gap-1.5">
+							<Users className="h-3.5 w-3.5" />
+							Staff Directory
+						</span>
+					)}
 				</div>
 			</div>
 

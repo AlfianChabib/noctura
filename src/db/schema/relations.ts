@@ -66,6 +66,16 @@ export const relations = defineRelations(allTables, (r) => ({
 			to: r.users.id,
 		}),
 	},
+	adminAuditLogs: {
+		actor: r.one.users({
+			from: r.adminAuditLogs.actorId,
+			to: r.users.id,
+		}),
+		targetUser: r.one.users({
+			from: r.adminAuditLogs.targetUserId,
+			to: r.users.id,
+		}),
+	},
 
 	// Domain 2: Catalog & Inventory
 	categories: {

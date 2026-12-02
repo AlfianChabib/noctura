@@ -6,7 +6,7 @@ import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { users } from "@/db/schema/auth";
+import { adminAuditLogs, users } from "@/db/schema/auth";
 import { isAnonymizedEmail } from "@/server/lib/anonymization-helpers";
 import {
 	extractRequestAuditMetadata,
@@ -116,6 +116,7 @@ export const auth = betterAuth({
 						.select({
 							deletedAt: users.deletedAt,
 							banned: users.banned,
+							banExpires: users.banExpires,
 						})
 						.from(users)
 						.where(eq(users.id, session.userId))
@@ -128,7 +129,10 @@ export const auth = betterAuth({
 						});
 					}
 
-					if (userRow.banned) {
+					if (
+						userRow.banned &&
+						(!userRow.banExpires || userRow.banExpires.getTime() > Date.now())
+					) {
 						throw new APIError("FORBIDDEN", {
 							message: "Akun Anda telah dinonaktifkan.",
 						});
@@ -183,6 +187,112 @@ export const auth = betterAuth({
 			}
 		}),
 		after: createAuthMiddleware(async (ctx) => {
+			if (
+				ctx.path === "/admin/set-role" ||
+				ctx.path === "/admin/ban-user" ||
+				ctx.path === "/admin/unban-user" ||
+				ctx.path === "/admin/impersonate-user" ||
+				ctx.path === "/admin/stop-impersonating"
+			) {
+				try {
+					const returned = ctx.context.returned as
+						| {
+								user?: {
+									id?: string;
+									email?: string;
+									role?: string;
+									banReason?: string | null;
+									banExpires?: Date | string | null;
+								};
+								session?: {
+									id?: string;
+									impersonatedBy?: string | null;
+								};
+						  }
+						| undefined;
+
+					if (
+						returned &&
+						!(returned instanceof Error) &&
+						(returned.user || returned.session)
+					) {
+						const auditMeta = extractRequestAuditMetadata(ctx.headers);
+						const actorFromSession = ctx.context.session?.user?.id ?? null;
+
+						if (ctx.path === "/admin/impersonate-user") {
+							const actorId =
+								returned.session?.impersonatedBy ?? actorFromSession;
+							const targetUserId = returned.user?.id ?? null;
+							await db.insert(adminAuditLogs).values({
+								actorId,
+								targetUserId,
+								action: "impersonate_start",
+								details: {
+									impersonationSessionId: returned.session?.id ?? null,
+									targetEmail: returned.user?.email ?? null,
+									targetRole: returned.user?.role ?? null,
+								},
+								ipAddress: auditMeta.ipAddress,
+								userAgent: auditMeta.userAgent,
+							});
+						} else if (ctx.path === "/admin/stop-impersonating") {
+							await db.insert(adminAuditLogs).values({
+								actorId: returned.user?.id ?? actorFromSession,
+								targetUserId: null,
+								action: "impersonate_stop",
+								details: {
+									restoredAdminSessionId: returned.session?.id ?? null,
+								},
+								ipAddress: auditMeta.ipAddress,
+								userAgent: auditMeta.userAgent,
+							});
+						} else if (ctx.path === "/admin/set-role") {
+							await db.insert(adminAuditLogs).values({
+								actorId: actorFromSession,
+								targetUserId: returned.user?.id ?? null,
+								action: "set_role",
+								details: {
+									newRole: returned.user?.role ?? null,
+									targetEmail: returned.user?.email ?? null,
+								},
+								ipAddress: auditMeta.ipAddress,
+								userAgent: auditMeta.userAgent,
+							});
+						} else if (ctx.path === "/admin/ban-user") {
+							await db.insert(adminAuditLogs).values({
+								actorId: actorFromSession,
+								targetUserId: returned.user?.id ?? null,
+								action: "ban_user",
+								details: {
+									banReason: returned.user?.banReason ?? null,
+									banExpires: returned.user?.banExpires ?? null,
+									targetEmail: returned.user?.email ?? null,
+								},
+								ipAddress: auditMeta.ipAddress,
+								userAgent: auditMeta.userAgent,
+							});
+						} else if (ctx.path === "/admin/unban-user") {
+							await db.insert(adminAuditLogs).values({
+								actorId: actorFromSession,
+								targetUserId: returned.user?.id ?? null,
+								action: "unban_user",
+								details: {
+									targetEmail: returned.user?.email ?? null,
+								},
+								ipAddress: auditMeta.ipAddress,
+								userAgent: auditMeta.userAgent,
+							});
+						}
+					}
+				} catch (err) {
+					console.error(
+						"[AuthAuditHook] Failed to persist admin audit log:",
+						err,
+					);
+				}
+				return;
+			}
+
 			if (ctx.path !== "/sign-up/email") {
 				return;
 			}

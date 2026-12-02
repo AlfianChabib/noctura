@@ -8,6 +8,7 @@ import { timingMiddleware } from "./middleware/timing";
 import { addressesRoute } from "./routes/addresses";
 import { adminOrdersRoute } from "./routes/admin-orders";
 import { adminPrivacyRoute } from "./routes/admin-privacy";
+import { adminUsersRoute } from "./routes/admin-users";
 import { authGuardRoute } from "./routes/auth-guard";
 import { cartRoute } from "./routes/cart";
 import { catalogRoute } from "./routes/catalog";
@@ -73,7 +74,8 @@ const routes = app
 	.route("/", adminPrivacyRoute)
 	.route("/", catalogRoute)
 	.route("/admin/inventory", inventoryRoute)
-	.route("/admin/orders", adminOrdersRoute);
+	.route("/admin/orders", adminOrdersRoute)
+	.route("/admin/users", adminUsersRoute);
 
 export type AppType = typeof routes;
 export default app;

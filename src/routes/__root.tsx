@@ -10,6 +10,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { AuthPromptModal } from "@/components/auth/auth-prompt-modal";
+import { ImpersonationBanner } from "@/components/auth/impersonation-banner";
 import { Toaster } from "@/components/ui/toaster";
 import { useGuestCartHydration } from "@/hooks/use-cart-count";
 import { useSyncCart } from "@/hooks/use-sync-cart";
@@ -180,6 +181,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			</head>
 			<body>
 				<NuqsAdapter>
+					<ImpersonationBanner />
 					{children}
 					<AuthPromptModal />
 					<Toaster />
