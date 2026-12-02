@@ -8,6 +8,7 @@ import {
 import {
 	BarChart3,
 	Box,
+	Boxes,
 	Headphones,
 	LogOut,
 	Package,
@@ -103,6 +104,14 @@ function AdminLayout() {
 								Catalog
 							</Link>
 							<Link
+								to="/admin/inventory"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
+							>
+								<Boxes className="h-3.5 w-3.5" />
+								Inventory
+							</Link>
+							<Link
 								to="/admin/returns"
 								activeProps={{ className: "text-foreground font-medium" }}
 								className="hover:text-foreground transition-colors flex items-center gap-1.5"
@@ -161,6 +170,14 @@ function AdminLayout() {
 					>
 						<Box className="h-3.5 w-3.5 text-primary" />
 						Catalog &amp; Atelier
+					</Link>
+					<Link
+						to="/admin/inventory"
+						activeProps={{ className: "text-foreground font-medium" }}
+						className="flex items-center gap-1.5 hover:text-foreground transition-colors whitespace-nowrap"
+					>
+						<Boxes className="h-3.5 w-3.5" />
+						Inventory &amp; Ledger
 					</Link>
 					<span className="flex items-center gap-1.5">
 						<Package className="h-3.5 w-3.5" />

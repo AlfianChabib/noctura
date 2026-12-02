@@ -36,6 +36,19 @@ export const INVENTORY_STOCK_STATUSES = [
 ] as const;
 export type InventoryStockStatus = (typeof INVENTORY_STOCK_STATUSES)[number];
 
+export const INVENTORY_SORT_OPTIONS = [
+	"available_asc",
+	"available_desc",
+	"sku_asc",
+	"sku_desc",
+	"stock_asc",
+	"stock_desc",
+	"reserved_desc",
+	"weight_desc",
+	"updated_desc",
+] as const;
+export type InventorySortOption = (typeof INVENTORY_SORT_OPTIONS)[number];
+
 export const stockMovementTypeSchema = z.enum(STOCK_MOVEMENT_TYPES, {
 	error:
 		"Movement type must be one of: restock, reserve, release, commit, return_restock, or manual_adjust.",
@@ -57,6 +70,11 @@ export const stockReferenceTypeSchema = z.enum(STOCK_REFERENCE_TYPES, {
 export const inventoryStockStatusSchema = z.enum(INVENTORY_STOCK_STATUSES, {
 	error:
 		"Stock status filter must be one of: all, in_stock, low_stock, or out_of_stock.",
+});
+
+export const inventorySortSchema = z.enum(INVENTORY_SORT_OPTIONS, {
+	error:
+		"Sort option must be one of: available_asc, available_desc, sku_asc, sku_desc, stock_asc, stock_desc, reserved_desc, weight_desc, or updated_desc.",
 });
 
 const nonZeroIntDeltaSchema = z
@@ -128,6 +146,7 @@ export const inventoryFilterSchema = z.object({
 		.max(120, "Search query must not exceed 120 characters.")
 		.optional(),
 	stockStatus: inventoryStockStatusSchema.default("all"),
+	sort: inventorySortSchema.default("available_asc"),
 	...createPaginationQueryShape(25, 100),
 });
 

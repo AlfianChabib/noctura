@@ -9,13 +9,41 @@ import type {
 } from "@/server/types/inventory";
 import type {
 	InventoryFilter,
+	InventorySortOption,
 	StockAdjustmentInput,
 	StockMovementFilter,
 } from "@/shared/schemas/inventory";
-import { computeAvailableStock } from "@/shared/utils/stock";
+import {
+	computeAvailableStock,
+	LOW_STOCK_THRESHOLD,
+} from "@/shared/utils/stock";
 import { buildPaginationMeta, escapeLikePattern } from "../lib/query-utils";
 
-const LOW_STOCK_THRESHOLD = 5;
+function resolveInventoryOrderBy(
+	sort: InventorySortOption,
+	availableExpr: ReturnType<typeof sql<number>>,
+) {
+	switch (sort) {
+		case "available_desc":
+			return [desc(availableExpr), asc(productVariants.sku)];
+		case "sku_asc":
+			return [asc(productVariants.sku)];
+		case "sku_desc":
+			return [desc(productVariants.sku)];
+		case "stock_asc":
+			return [asc(productVariants.stockQuantity), asc(productVariants.sku)];
+		case "stock_desc":
+			return [desc(productVariants.stockQuantity), asc(productVariants.sku)];
+		case "reserved_desc":
+			return [desc(productVariants.reservedQuantity), asc(productVariants.sku)];
+		case "weight_desc":
+			return [desc(productVariants.weightGrams), asc(productVariants.sku)];
+		case "updated_desc":
+			return [desc(productVariants.updatedAt), asc(productVariants.sku)];
+		default:
+			return [asc(availableExpr), asc(productVariants.sku)];
+	}
+}
 
 export function createInventoryService(deps: InventoryServiceDeps = {}) {
 	const database = deps.db ?? db;
@@ -118,12 +146,23 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 				conditions.length > 0 ? and(...conditions) : undefined;
 			const offset = (filter.page - 1) * filter.limit;
 
-			const [countRows, rows] = await Promise.all([
+			const [countRows, summaryRows, rows] = await Promise.all([
 				database
 					.select({ total: count() })
 					.from(productVariants)
 					.innerJoin(products, eq(products.id, productVariants.productId))
 					.where(whereClause),
+				database
+					.select({
+						totalVariants: count(),
+						outOfStockCount: sql<number>`COALESCE(SUM(CASE WHEN ${availableExpr} <= 0 THEN 1 ELSE 0 END), 0)`,
+						lowStockCount: sql<number>`COALESCE(SUM(CASE WHEN ${availableExpr} > 0 AND ${availableExpr} < ${LOW_STOCK_THRESHOLD} THEN 1 ELSE 0 END), 0)`,
+						inStockCount: sql<number>`COALESCE(SUM(CASE WHEN ${availableExpr} >= ${LOW_STOCK_THRESHOLD} THEN 1 ELSE 0 END), 0)`,
+						totalPhysicalUnits: sql<number>`COALESCE(SUM(${productVariants.stockQuantity}), 0)`,
+						totalReservedUnits: sql<number>`COALESCE(SUM(${productVariants.reservedQuantity}), 0)`,
+						totalAvailableUnits: sql<number>`COALESCE(SUM(GREATEST(0, ${availableExpr})), 0)`,
+					})
+					.from(productVariants),
 				database
 					.select({
 						id: productVariants.id,
@@ -145,12 +184,13 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 					.from(productVariants)
 					.innerJoin(products, eq(products.id, productVariants.productId))
 					.where(whereClause)
-					.orderBy(asc(availableExpr), asc(productVariants.sku))
+					.orderBy(...resolveInventoryOrderBy(filter.sort, availableExpr))
 					.limit(filter.limit)
 					.offset(offset),
 			]);
 
 			const total = Number(countRows[0]?.total ?? 0);
+			const summaryRow = summaryRows[0];
 
 			return {
 				items: rows.map((row) => ({
@@ -162,6 +202,15 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 					updatedAt: row.updatedAt.toISOString(),
 				})),
 				pagination: buildPaginationMeta(filter.page, filter.limit, total),
+				summary: {
+					totalVariants: Number(summaryRow?.totalVariants ?? 0),
+					outOfStockCount: Number(summaryRow?.outOfStockCount ?? 0),
+					lowStockCount: Number(summaryRow?.lowStockCount ?? 0),
+					inStockCount: Number(summaryRow?.inStockCount ?? 0),
+					totalPhysicalUnits: Number(summaryRow?.totalPhysicalUnits ?? 0),
+					totalReservedUnits: Number(summaryRow?.totalReservedUnits ?? 0),
+					totalAvailableUnits: Number(summaryRow?.totalAvailableUnits ?? 0),
+				},
 			};
 		},
 
@@ -189,6 +238,7 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 					.select({
 						id: stockMovements.id,
 						variantId: stockMovements.variantId,
+						productName: products.name,
 						sku: productVariants.sku,
 						colorName: productVariants.colorName,
 						sizeLabel: productVariants.sizeLabel,
@@ -207,6 +257,7 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 						productVariants,
 						eq(productVariants.id, stockMovements.variantId),
 					)
+					.innerJoin(products, eq(products.id, productVariants.productId))
 					.leftJoin(users, eq(users.id, stockMovements.actorId))
 					.where(whereClause)
 					.orderBy(desc(stockMovements.createdAt), desc(stockMovements.id))
