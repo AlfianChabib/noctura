@@ -106,12 +106,17 @@ export function mapOrderItemRow(
 
 export function mapEnrichedOrderItemRow(
 	row: typeof orderItems.$inferSelect,
-	meta: { imageUrl: string | null; productSlug: string | null },
+	meta: {
+		imageUrl: string | null;
+		productSlug: string | null;
+		colorHex?: string | null;
+	},
 ): CheckoutOrderItemResponse {
 	return {
 		...mapOrderItemRow(row),
 		imageUrl: meta.imageUrl,
 		productSlug: meta.productSlug,
+		colorHex: meta.colorHex ?? null,
 	};
 }
 
@@ -264,6 +269,7 @@ async function enrichOrderItemsWithMedia(
 			variantId: productVariants.id,
 			productId: productVariants.productId,
 			colorName: productVariants.colorName,
+			colorHex: productVariants.colorHex,
 			productSlug: products.slug,
 		})
 		.from(productVariants)
@@ -310,6 +316,7 @@ async function enrichOrderItemsWithMedia(
 		return mapEnrichedOrderItemRow(row, {
 			imageUrl,
 			productSlug: variantMeta?.productSlug ?? null,
+			colorHex: variantMeta?.colorHex ?? null,
 		});
 	});
 }

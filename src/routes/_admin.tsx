@@ -72,7 +72,7 @@ function AdminLayout() {
 	return (
 		<div className="min-h-screen flex flex-col bg-background text-foreground">
 			{/* Admin Header */}
-			<header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-40">
+			<header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-40 print:hidden">
 				<div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
 					<div className="flex items-center gap-6">
 						<Link
@@ -110,6 +110,14 @@ function AdminLayout() {
 							>
 								<Boxes className="h-3.5 w-3.5" />
 								Inventory
+							</Link>
+							<Link
+								to="/admin/orders"
+								activeProps={{ className: "text-foreground font-medium" }}
+								className="hover:text-foreground transition-colors flex items-center gap-1.5"
+							>
+								<Package className="h-3.5 w-3.5" />
+								Orders
 							</Link>
 							<Link
 								to="/admin/returns"
@@ -161,7 +169,7 @@ function AdminLayout() {
 			</header>
 
 			{/* Sub-header navigation bar for operational modules */}
-			<div className="border-b border-border bg-muted/20">
+			<div className="border-b border-border bg-muted/20 print:hidden">
 				<div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-6 overflow-x-auto text-xs tracking-wider uppercase text-muted-foreground font-sans">
 					<Link
 						to="/admin/products"
@@ -179,10 +187,14 @@ function AdminLayout() {
 						<Boxes className="h-3.5 w-3.5" />
 						Inventory &amp; Ledger
 					</Link>
-					<span className="flex items-center gap-1.5">
+					<Link
+						to="/admin/orders"
+						activeProps={{ className: "text-foreground font-medium" }}
+						className="flex items-center gap-1.5 hover:text-foreground transition-colors whitespace-nowrap"
+					>
 						<Package className="h-3.5 w-3.5" />
-						Orders & Logistics
-					</span>
+						Orders &amp; Logistics
+					</Link>
 					<Link
 						to="/admin/returns"
 						activeProps={{ className: "text-foreground font-medium" }}
@@ -199,12 +211,12 @@ function AdminLayout() {
 			</div>
 
 			{/* Main Content Area */}
-			<main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+			<main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-10 print:max-w-none print:px-0 print:py-0">
 				<Outlet />
 			</main>
 
 			{/* Admin Footer */}
-			<footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">
+			<footer className="border-t border-border py-6 text-center text-xs text-muted-foreground print:hidden">
 				<div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
 					<p className="font-mono text-[11px] tracking-widest uppercase">
 						NOCTURA STAFF PORTAL • ROLE ENFORCED: [{STAFF_ROLES.join(", ")}]

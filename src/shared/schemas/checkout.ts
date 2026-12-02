@@ -198,6 +198,7 @@ export interface CheckoutOrderItemResponse {
 	};
 	imageUrl?: string | null;
 	productSlug?: string | null;
+	colorHex?: string | null;
 }
 
 export interface CheckoutShipmentResponse {

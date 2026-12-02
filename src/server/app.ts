@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { timingMiddleware } from "./middleware/timing";
 import { addressesRoute } from "./routes/addresses";
+import { adminOrdersRoute } from "./routes/admin-orders";
 import { adminPrivacyRoute } from "./routes/admin-privacy";
 import { authGuardRoute } from "./routes/auth-guard";
 import { cartRoute } from "./routes/cart";
@@ -71,7 +72,8 @@ const routes = app
 	.route("/", privacyRoute)
 	.route("/", adminPrivacyRoute)
 	.route("/", catalogRoute)
-	.route("/admin/inventory", inventoryRoute);
+	.route("/admin/inventory", inventoryRoute)
+	.route("/admin/orders", adminOrdersRoute);
 
 export type AppType = typeof routes;
 export default app;
