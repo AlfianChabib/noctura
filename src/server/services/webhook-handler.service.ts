@@ -27,6 +27,7 @@ import {
 import { parseMidtransTimestamp } from "../lib/refund-helpers";
 import { reconcileConfirmedRefundInTx } from "../lib/refund-reconciliation";
 import { ApiDomainError } from "../middleware/error-handler";
+import { emailOrchestrator } from "./email/email-orchestrator";
 
 const SHA512_HEX_REGEX = /^[0-9a-f]{128}$/i;
 const SETTLED_PAYMENT_STATUSES = new Set([
@@ -334,7 +335,11 @@ export function createWebhookHandlerService(
 	const database = deps.db ?? db;
 	const getSignatureKeys = deps.getSignatureKeys ?? defaultGetSignatureKeys;
 	const now = deps.now ?? (() => new Date());
-	const onPaymentSettled = deps.onPaymentSettled;
+	const onPaymentSettled =
+		deps.onPaymentSettled ??
+		((event) => {
+			void emailOrchestrator.onPaymentSettled(event);
+		});
 
 	return {
 		async handleMidtransNotification(

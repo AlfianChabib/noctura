@@ -46,6 +46,7 @@ import {
 	serializeReturnWindow,
 } from "@/shared/schemas/returns";
 import { computeAvailableStock } from "@/shared/utils/stock";
+import { emailOrchestrator } from "./email/email-orchestrator";
 
 export function createDrizzleReturnsRepository(
 	database: Database,
@@ -1357,8 +1358,66 @@ export function createReturnsService(
 				now: now(),
 			});
 
+			const hydrated = await hydrateSingleReturn(returnRecord);
+
+			if (
+				hydrated.status === "approved" ||
+				hydrated.status === "rejected" ||
+				hydrated.status === "qc_passed" ||
+				hydrated.status === "qc_failed" ||
+				hydrated.status === "exchange_shipped" ||
+				hydrated.status === "refunded"
+			) {
+				const notifyStatus = hydrated.status;
+				void (async () => {
+					const [orderRow] = await db
+						.select({
+							orderNumber: orders.orderNumber,
+							customerEmailSnapshot: orders.customerEmailSnapshot,
+							shippingAddressSnapshot: orders.shippingAddressSnapshot,
+						})
+						.from(orders)
+						.where(eq(orders.id, hydrated.orderId))
+						.limit(1);
+
+					if (!orderRow?.customerEmailSnapshot) {
+						return;
+					}
+
+					await emailOrchestrator.onRmaStatusChanged({
+						rmaNumber: hydrated.rmaNumber,
+						orderId: hydrated.orderId,
+						orderNumber: orderRow.orderNumber,
+						customerEmail: orderRow.customerEmailSnapshot,
+						customerName:
+							orderRow.shippingAddressSnapshot.recipientName ||
+							"Pelanggan Noctura",
+						requestType: hydrated.requestType,
+						status: notifyStatus,
+						originalItemLabel: hydrated.orderItem
+							? `${hydrated.orderItem.productNameSnapshot} — ${hydrated.orderItem.colorSnapshot} · ${hydrated.orderItem.sizeSnapshot}`
+							: "Produk Noctura",
+						replacementItemLabel: hydrated.replacementVariant
+							? `${hydrated.replacementVariant.colorName} · ${hydrated.replacementVariant.sizeLabel}`
+							: undefined,
+						exchangeAwbNumber:
+							hydrated.exchangeShipment?.awbNumber ?? undefined,
+						exchangeCourierLabel: hydrated.exchangeShipment
+							? `${hydrated.exchangeShipment.courierCode.toUpperCase()} — ${hydrated.exchangeShipment.courierService}`
+							: undefined,
+						refundAmountIdr: hydrated.refundAmountIdr ?? undefined,
+						decisionNotes: hydrated.qcNotes ?? undefined,
+					});
+				})().catch((err) => {
+					console.warn(
+						"[ReturnsService] Gagal mengirim email pembaruan RMA:",
+						err,
+					);
+				});
+			}
+
 			return {
-				returnRequest: await hydrateSingleReturn(returnRecord),
+				returnRequest: hydrated,
 			};
 		},
 	};

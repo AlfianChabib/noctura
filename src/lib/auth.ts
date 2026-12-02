@@ -13,6 +13,7 @@ import {
 	parseRegistrationConsentsHeader,
 	REGISTRATION_CONSENTS_HEADER,
 } from "@/server/lib/privacy-helpers";
+import { emailOrchestrator } from "@/server/services/email/email-orchestrator";
 import { privacyService } from "@/server/services/privacy.service";
 import { ac, roles } from "./auth-access";
 
@@ -61,7 +62,12 @@ export const auth = betterAuth({
 				);
 				return;
 			}
-			// In production with RESEND_API_KEY, transactional email dispatch will be handled
+			void emailOrchestrator.onPasswordResetRequested({
+				userId: user.id,
+				email: user.email,
+				name: user.name || "Pelanggan Noctura",
+				resetUrl: url,
+			});
 		},
 	},
 	emailVerification: {
@@ -75,7 +81,12 @@ export const auth = betterAuth({
 				);
 				return;
 			}
-			// In production with RESEND_API_KEY, transactional email dispatch will be handled
+			void emailOrchestrator.onUserRegistered({
+				userId: user.id,
+				email: user.email,
+				name: user.name || "Pelanggan Noctura",
+				verificationUrl: url,
+			});
 		},
 		sendOnSignUp: true,
 	},

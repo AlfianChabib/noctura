@@ -60,6 +60,7 @@ import {
 	encryptPortabilityPayload,
 	generateOneTimePassphrase,
 } from "@/shared/utils/privacy-crypto";
+import { emailOrchestrator } from "./email/email-orchestrator";
 
 export function createDrizzlePrivacyRepository(
 	database: Database | DatabaseTransaction,
@@ -378,6 +379,30 @@ export function createDefaultPrivacyAlertNotifier(): PrivacyAlertNotifier {
 				requestType: ticket.requestType,
 				deadlineAt: ticket.deadlineAt,
 				remainingHours: ticket.remainingHours,
+			});
+
+			if (!ticket.userId) {
+				return;
+			}
+
+			const [userRow] = await db
+				.select({ email: users.email, name: users.name })
+				.from(users)
+				.where(eq(users.id, ticket.userId))
+				.limit(1);
+
+			if (!userRow?.email) {
+				return;
+			}
+
+			void emailOrchestrator.onDsrSubmitted({
+				ticketId: ticket.id,
+				customerEmail: userRow.email,
+				customerName: userRow.name || "Pelanggan Noctura",
+				requestType: ticket.requestType,
+				status: ticket.status,
+				submittedAt: ticket.createdAt,
+				slaDeadlineAt: ticket.deadlineAt,
 			});
 		},
 
