@@ -15,6 +15,7 @@ import { inventoryRoute } from "./routes/inventory";
 import { mediaRoute } from "./routes/media";
 import { ordersRoute } from "./routes/orders";
 import { paymentsRoute } from "./routes/payments";
+import { returnsRoute } from "./routes/returns";
 import { shippingRoute } from "./routes/shipping";
 import { trackingRoute } from "./routes/tracking";
 import { voucherRoute } from "./routes/vouchers";
@@ -60,6 +61,7 @@ const routes = app
 	.route("/webhooks", webhooksRoute)
 	.route("/", paymentsRoute)
 	.route("/", trackingRoute)
+	.route("/", returnsRoute)
 	.route("/", catalogRoute)
 	.route("/admin/inventory", inventoryRoute);
 

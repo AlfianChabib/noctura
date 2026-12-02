@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AnimatePresence } from "framer-motion";
 import {
 	AlertCircle,
 	ArrowLeft,
+	ArrowRight,
 	CreditCard,
 	Loader2,
 	Printer,
@@ -13,15 +13,12 @@ import {
 import { useState } from "react";
 import { InvoiceView } from "@/components/orders/invoice-view";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import {
+	getRmaRequestTypeLabel,
+	RmaStatusBadge,
+} from "@/components/orders/rma-status-badge";
 import { WaybillTracker } from "@/components/orders/waybill-tracker";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogTitle,
-} from "@/components/ui/dialog";
 import { useMidtransSnap } from "@/hooks/use-midtrans-snap";
 import { useRetryPaymentMutation } from "@/lib/queries/checkout";
 import {
@@ -29,9 +26,10 @@ import {
 	orderKeys,
 	useOrderDetailQuery,
 } from "@/lib/queries/orders";
+import { useOrderReturnsQuery } from "@/lib/queries/returns";
 import { evaluateReturnWindow } from "@/shared/schemas/orders";
 
-export const Route = createFileRoute("/_authenticated/orders/$id")({
+export const Route = createFileRoute("/_authenticated/orders/$id/")({
 	loader: async ({ context, params }) => {
 		await context.queryClient.ensureQueryData(
 			orderDetailQueryOptions(params.id),
@@ -48,7 +46,12 @@ function OrderDetailAndInvoicePage() {
 	const midtransSnap = useMidtransSnap({ preload: true });
 
 	const [paymentError, setPaymentError] = useState<string | null>(null);
-	const [returnDialogOpen, setReturnDialogOpen] = useState(false);
+
+	const shouldLoadReturns =
+		orderQuery.data?.order?.orderStatus === "delivered" ||
+		orderQuery.data?.order?.orderStatus === "completed" ||
+		orderQuery.data?.order?.orderStatus === "returned";
+	const returnsQuery = useOrderReturnsQuery(id, shouldLoadReturns);
 
 	if (orderQuery.isLoading) {
 		return (
@@ -91,6 +94,7 @@ function OrderDetailAndInvoicePage() {
 		order.orderStatus,
 		order.shipment.deliveredAt,
 	);
+	const existingReturns = returnsQuery.data?.returns ?? [];
 
 	const invalidateOrderQueries = async () => {
 		await Promise.all([
@@ -207,16 +211,21 @@ function OrderDetailAndInvoicePage() {
 						</>
 					)}
 
-					{returnWindow.eligible && (
+					{(returnWindow.eligible || existingReturns.length > 0) && (
 						<Button
-							type="button"
+							asChild
 							variant="outline"
 							size="sm"
-							onClick={() => setReturnDialogOpen(true)}
 							className="rounded-none text-xs uppercase tracking-wider"
 						>
-							<RotateCcw className="h-3.5 w-3.5 stroke-[1.5]" />
-							<span>Ajukan Tukar Ukuran / Retur</span>
+							<Link to="/orders/$id/return" params={{ id: order.id }}>
+								<RotateCcw className="h-3.5 w-3.5 stroke-[1.5]" />
+								<span>
+									{returnWindow.eligible
+										? "Ajukan Tukar Ukuran / Retur"
+										: `Lihat Tiket Retur (${existingReturns.length})`}
+								</span>
+							</Link>
 						</Button>
 					)}
 
@@ -259,6 +268,67 @@ function OrderDetailAndInvoicePage() {
 				)}
 			</section>
 
+			{/* Active RMA Summary Card (Non-Printable) */}
+			{existingReturns.length > 0 && (
+				<section className="border border-border bg-card p-5 space-y-3 print:hidden">
+					<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3">
+						<div>
+							<p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+								Layanan Purnajual · RMA
+							</p>
+							<h2 className="font-display text-sm font-semibold text-foreground">
+								Riwayat Pengajuan Tukar Ukuran &amp; Retur
+							</h2>
+						</div>
+						<Button
+							asChild
+							variant="outline"
+							size="sm"
+							className="rounded-none text-xs uppercase tracking-wider self-start sm:self-auto"
+						>
+							<Link to="/orders/$id/return" params={{ id: order.id }}>
+								<span>Kelola Tiket Retur</span>
+								<ArrowRight className="h-3.5 w-3.5 stroke-[1.5]" />
+							</Link>
+						</Button>
+					</div>
+
+					<ul className="divide-y divide-border text-xs">
+						{existingReturns.map((rma) => (
+							<li
+								key={rma.id}
+								className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+							>
+								<div className="space-y-0.5">
+									<p className="font-mono font-semibold text-foreground">
+										{rma.rmaNumber} · {getRmaRequestTypeLabel(rma.requestType)}
+									</p>
+									{rma.orderItem && (
+										<p className="text-muted-foreground">
+											{rma.orderItem.productNameSnapshot} (
+											{rma.orderItem.colorSnapshot} · Size{" "}
+											{rma.orderItem.sizeSnapshot})
+											{rma.replacementVariant
+												? ` → Size ${rma.replacementVariant.sizeLabel} (${rma.replacementVariant.colorName})`
+												: ""}
+										</p>
+									)}
+									{rma.exchangeShipment?.awbNumber && (
+										<p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+											Resi Pengganti:{" "}
+											{rma.exchangeShipment.courierCode.toUpperCase()} ·{" "}
+											{rma.exchangeShipment.awbNumber}
+										</p>
+									)}
+								</div>
+
+								<RmaStatusBadge status={rma.status} />
+							</li>
+						))}
+					</ul>
+				</section>
+			)}
+
 			{/* Live AWB Waybill Tracking (Non-Printable) */}
 			<WaybillTracker
 				order={order}
@@ -267,63 +337,6 @@ function OrderDetailAndInvoicePage() {
 
 			{/* Printable A4 Digital Invoice */}
 			<InvoiceView order={order} />
-
-			{/* Return / Size Exchange H+7 Eligibility Modal (Pre-TASK-403) */}
-			<Dialog open={returnDialogOpen} onOpenChange={setReturnDialogOpen}>
-				<AnimatePresence>
-					{returnDialogOpen && (
-						<DialogContent className="max-w-md p-6 sm:p-7 print:hidden">
-							<div className="space-y-4 pr-6">
-								<div className="space-y-1.5">
-									<p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-										Garansi H+7 Noctura
-									</p>
-									<DialogTitle className="text-lg">
-										Pengajuan Tukar Ukuran &amp; Retur
-									</DialogTitle>
-									<DialogDescription className="text-xs leading-relaxed">
-										Pesanan{" "}
-										<span className="font-mono">{order.orderNumber}</span>{" "}
-										memenuhi syarat pengajuan tukar ukuran atau retur dalam masa
-										garansi H+7 sejak paket diterima.
-									</DialogDescription>
-								</div>
-
-								<div className="border border-border bg-muted/20 p-3.5 text-xs space-y-1.5">
-									<p className="font-medium text-foreground">
-										Batas Akhir Pengajuan
-									</p>
-									<p className="font-mono text-muted-foreground">
-										{returnWindow.deadlineAt
-											? returnWindow.deadlineAt.toLocaleString("id-ID", {
-													dateStyle: "full",
-													timeStyle: "short",
-												})
-											: "7 hari setelah tanggal diterima"}
-									</p>
-									<p className="text-[11px] text-muted-foreground pt-1">
-										Pastikan hangtag pakaian masih terpasang utuh dan siapkan
-										foto bukti kondisi barang untuk unggahan RMA.
-									</p>
-								</div>
-
-								<div className="flex justify-end gap-2 pt-2">
-									<DialogClose asChild>
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											className="rounded-none text-xs uppercase tracking-wider"
-										>
-											Tutup
-										</Button>
-									</DialogClose>
-								</div>
-							</div>
-						</DialogContent>
-					)}
-				</AnimatePresence>
-			</Dialog>
 		</div>
 	);
 }
