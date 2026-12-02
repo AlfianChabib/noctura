@@ -1,11 +1,26 @@
-import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	exists,
+	ilike,
+	inArray,
+	or,
+	type SQL,
+	sql,
+} from "drizzle-orm";
 import { type Database, db } from "@/db";
 import { productVariants, stockMovements } from "@/db/schema/catalog";
 import { paymentRefunds, payments, shipments } from "@/db/schema/logistics";
 import { orderItems, orders, returnRequests } from "@/db/schema/orders";
 import { isStaffRole } from "@/lib/auth-access";
 import { lockProductVariantsAscending } from "@/server/lib/order-stock-mutations";
-import { buildPaginationMeta } from "@/server/lib/query-utils";
+import {
+	buildPaginationMeta,
+	escapeLikePattern,
+} from "@/server/lib/query-utils";
 import { evaluateRefundChannel } from "@/server/lib/refund-helpers";
 import {
 	assertRmaWindowEligibility,
@@ -32,8 +47,10 @@ import type {
 } from "@/server/types/returns";
 import { evaluateReturnWindow } from "@/shared/schemas/orders";
 import {
+	ADMIN_RETURNS_TAB_MAP,
 	type AdminReturnsListResponse,
 	type AdminReturnsQuery,
+	type AdminReturnsTabCounts,
 	type CreateRmaRequestInput,
 	NON_REAPPLYABLE_RMA_STATUSES,
 	type OrderReturnsContextResponse,
@@ -42,6 +59,7 @@ import {
 	type ReviewRmaRequestInput,
 	type RmaActionResponse,
 	type RmaRequestDto,
+	type RmaStatus,
 	type ShipBackRmaInput,
 	serializeReturnWindow,
 } from "@/shared/schemas/returns";
@@ -308,22 +326,90 @@ export function createDrizzleReturnsRepository(
 			return row ?? null;
 		},
 
-		async listAdminReturns(
-			query: AdminReturnsQuery,
-		): Promise<{ rows: ReturnsRecord[]; total: number }> {
+		async findOrderEmailContext(orderId: string) {
+			const [orderRow] = await database
+				.select({
+					orderNumber: orders.orderNumber,
+					customerEmailSnapshot: orders.customerEmailSnapshot,
+					shippingAddressSnapshot: orders.shippingAddressSnapshot,
+				})
+				.from(orders)
+				.where(eq(orders.id, orderId))
+				.limit(1);
+
+			if (!orderRow?.customerEmailSnapshot) {
+				return null;
+			}
+
+			return {
+				orderNumber: orderRow.orderNumber,
+				customerEmail: orderRow.customerEmailSnapshot,
+				customerName:
+					orderRow.shippingAddressSnapshot.recipientName || "Pelanggan Noctura",
+			};
+		},
+
+		async listAdminReturns(query: AdminReturnsQuery): Promise<{
+			rows: ReturnsRecord[];
+			total: number;
+			countsByStatus?: Array<{ status: RmaStatus; total: number }>;
+		}> {
 			const conditions: SQL[] = [];
-			if (query.status) {
+			if (query.tab && query.tab !== "all") {
+				const mappedStatuses = ADMIN_RETURNS_TAB_MAP[query.tab];
+				conditions.push(inArray(returnRequests.status, [...mappedStatuses]));
+			} else if (query.status) {
 				conditions.push(eq(returnRequests.status, query.status));
 			}
 			if (query.requestType) {
 				conditions.push(eq(returnRequests.requestType, query.requestType));
 			}
+			if (query.search) {
+				const pattern = `%${escapeLikePattern(query.search)}%`;
+				const searchPredicate = or(
+					ilike(returnRequests.rmaNumber, pattern),
+					exists(
+						database
+							.select({ id: orders.id })
+							.from(orders)
+							.where(
+								and(
+									eq(orders.id, returnRequests.orderId),
+									ilike(orders.orderNumber, pattern),
+								),
+							),
+					),
+					exists(
+						database
+							.select({ id: orderItems.id })
+							.from(orderItems)
+							.where(
+								and(
+									eq(orderItems.id, returnRequests.orderItemId),
+									or(
+										ilike(orderItems.skuSnapshot, pattern),
+										ilike(orderItems.productNameSnapshot, pattern),
+									),
+								),
+							),
+					),
+				);
+				if (searchPredicate) {
+					conditions.push(searchPredicate);
+				}
+			}
 
 			const whereClause =
 				conditions.length > 0 ? and(...conditions) : undefined;
 			const offset = (query.page - 1) * query.limit;
+			const orderByCols =
+				query.sort === "created_asc"
+					? [asc(returnRequests.createdAt), asc(returnRequests.id)]
+					: query.sort === "updated_desc"
+						? [desc(returnRequests.updatedAt), desc(returnRequests.id)]
+						: [desc(returnRequests.createdAt), desc(returnRequests.id)];
 
-			const [countRows, rows] = await Promise.all([
+			const [countRows, rows, groupedCounts] = await Promise.all([
 				database
 					.select({ total: count() })
 					.from(returnRequests)
@@ -332,14 +418,25 @@ export function createDrizzleReturnsRepository(
 					.select()
 					.from(returnRequests)
 					.where(whereClause)
-					.orderBy(desc(returnRequests.createdAt), desc(returnRequests.id))
+					.orderBy(...orderByCols)
 					.limit(query.limit)
 					.offset(offset),
+				database
+					.select({
+						status: returnRequests.status,
+						total: count(),
+					})
+					.from(returnRequests)
+					.groupBy(returnRequests.status),
 			]);
 
 			return {
 				rows,
 				total: Number(countRows[0]?.total ?? 0),
+				countsByStatus: groupedCounts.map((row) => ({
+					status: row.status,
+					total: Number(row.total) || 0,
+				})),
 			};
 		},
 
@@ -647,6 +744,7 @@ export function createDrizzleReturnsRepository(
 			reviewerId: string;
 			qcResult: "qc_passed" | "qc_failed";
 			qcNotes: string | null;
+			qcEvidenceUrls?: string[];
 			restockReturnedItem: boolean;
 			exchangeShipmentInput?: ExchangeOutboundShipmentCreateInput;
 			now: Date;
@@ -724,6 +822,7 @@ export function createDrizzleReturnsRepository(
 						.set({
 							status: "qc_failed",
 							qcNotes: params.qcNotes,
+							qcEvidenceUrls: params.qcEvidenceUrls ?? [],
 							reviewedBy: params.reviewerId,
 							updatedAt: params.now,
 						})
@@ -761,6 +860,7 @@ export function createDrizzleReturnsRepository(
 						.set({
 							status: "qc_passed",
 							qcNotes: params.qcNotes ?? lockedRma.qcNotes,
+							qcEvidenceUrls: params.qcEvidenceUrls ?? [],
 							reviewedBy: params.reviewerId,
 							updatedAt: params.now,
 						})
@@ -839,6 +939,7 @@ export function createDrizzleReturnsRepository(
 					.set({
 						status: "exchange_shipped",
 						qcNotes: params.qcNotes ?? lockedRma.qcNotes,
+						qcEvidenceUrls: params.qcEvidenceUrls ?? [],
 						reviewedBy: params.reviewerId,
 						updatedAt: params.now,
 					})
@@ -854,12 +955,118 @@ export function createDrizzleReturnsRepository(
 	};
 }
 
+function mapReturnStatusesToTabCounts(
+	countsByStatus: ReadonlyArray<{ status: RmaStatus; total: number }>,
+): AdminReturnsTabCounts {
+	const counts: AdminReturnsTabCounts = {
+		all: 0,
+		requested: 0,
+		approved: 0,
+		item_shipped_back: 0,
+		qc_passed: 0,
+		qc_failed: 0,
+		completed: 0,
+	};
+
+	for (const row of countsByStatus) {
+		const rowTotal = Number(row.total) || 0;
+		counts.all += rowTotal;
+		for (const [tab, statuses] of Object.entries(
+			ADMIN_RETURNS_TAB_MAP,
+		) as Array<
+			[Exclude<keyof AdminReturnsTabCounts, "all">, readonly RmaStatus[]]
+		>) {
+			if (statuses.includes(row.status)) {
+				counts[tab] += rowTotal;
+			}
+		}
+	}
+
+	return counts;
+}
+
 export function createReturnsService(
 	deps: ReturnsServiceDeps = {},
 ): ReturnsService {
 	const repository = deps.repository ?? createDrizzleReturnsRepository(db);
+	const emailDispatcher = deps.emailOrchestrator ?? emailOrchestrator;
 	const now = deps.now ?? (() => new Date());
 	const generateRmaNumber = deps.generateRmaNumber ?? defaultGenerateRmaNumber;
+
+	function dispatchRmaStatusEmail(hydrated: RmaRequestDto): void {
+		if (
+			hydrated.status !== "approved" &&
+			hydrated.status !== "rejected" &&
+			hydrated.status !== "qc_passed" &&
+			hydrated.status !== "qc_failed" &&
+			hydrated.status !== "exchange_shipped" &&
+			hydrated.status !== "refunded"
+		) {
+			return;
+		}
+
+		const notifyStatus = hydrated.status;
+		void (async () => {
+			let emailContext = repository.findOrderEmailContext
+				? await repository.findOrderEmailContext(hydrated.orderId)
+				: null;
+
+			if (!emailContext && !deps.repository) {
+				const [orderRow] = await db
+					.select({
+						orderNumber: orders.orderNumber,
+						customerEmailSnapshot: orders.customerEmailSnapshot,
+						shippingAddressSnapshot: orders.shippingAddressSnapshot,
+					})
+					.from(orders)
+					.where(eq(orders.id, hydrated.orderId))
+					.limit(1);
+
+				if (orderRow?.customerEmailSnapshot) {
+					emailContext = {
+						orderNumber: orderRow.orderNumber,
+						customerEmail: orderRow.customerEmailSnapshot,
+						customerName:
+							orderRow.shippingAddressSnapshot.recipientName ||
+							"Pelanggan Noctura",
+					};
+				}
+			}
+
+			if (!emailContext?.customerEmail) {
+				return;
+			}
+
+			await emailDispatcher.onRmaStatusChanged({
+				rmaNumber: hydrated.rmaNumber,
+				orderId: hydrated.orderId,
+				orderNumber: emailContext.orderNumber,
+				customerEmail: emailContext.customerEmail,
+				customerName: emailContext.customerName,
+				requestType: hydrated.requestType,
+				status: notifyStatus,
+				originalItemLabel: hydrated.orderItem
+					? `${hydrated.orderItem.productNameSnapshot} — ${hydrated.orderItem.colorSnapshot} · ${hydrated.orderItem.sizeSnapshot}`
+					: "Produk Noctura",
+				replacementItemLabel: hydrated.replacementVariant
+					? `${hydrated.replacementVariant.colorName} · ${hydrated.replacementVariant.sizeLabel}`
+					: undefined,
+				warehouseReturnAddress:
+					notifyStatus === "approved"
+						? "Noctura Atelier Warehouse (RMA Dept) — Indonesia"
+						: undefined,
+				returnDeadlineDays: notifyStatus === "approved" ? 5 : undefined,
+				exchangeAwbNumber: hydrated.exchangeShipment?.awbNumber ?? undefined,
+				exchangeCourierLabel: hydrated.exchangeShipment
+					? `${hydrated.exchangeShipment.courierCode.toUpperCase()} — ${hydrated.exchangeShipment.courierService}`
+					: undefined,
+				refundAmountIdr: hydrated.refundAmountIdr ?? undefined,
+				decisionNotes: hydrated.qcNotes ?? undefined,
+			});
+		})().catch((err) => {
+			console.warn("[ReturnsService] Gagal mengirim email pembaruan RMA:", err);
+		});
+	}
 
 	async function loadAuthorizedOrder(
 		orderId: string,
@@ -1243,11 +1450,20 @@ export function createReturnsService(
 		async listAdminReturns(
 			query: AdminReturnsQuery,
 		): Promise<AdminReturnsListResponse> {
-			const { rows, total } = await repository.listAdminReturns(query);
+			const { rows, total, countsByStatus } =
+				await repository.listAdminReturns(query);
 			const items = await hydrateReturnRecords(rows);
+			const tabCounts = mapReturnStatusesToTabCounts(
+				countsByStatus ??
+					rows.map((row) => ({
+						status: row.status,
+						total: 1,
+					})),
+			);
 			return {
 				items,
 				pagination: buildPaginationMeta(query.page, query.limit, total),
+				tabCounts,
 			};
 		},
 
@@ -1275,8 +1491,10 @@ export function createReturnsService(
 					notes: input.notes ?? "Pengajuan ditolak oleh Customer Service.",
 					now: referenceTime,
 				});
+				const hydrated = await hydrateSingleReturn(updated);
+				dispatchRmaStatusEmail(hydrated);
 				return {
-					returnRequest: await hydrateSingleReturn(updated),
+					returnRequest: hydrated,
 				};
 			}
 
@@ -1287,8 +1505,10 @@ export function createReturnsService(
 				now: referenceTime,
 			});
 
+			const hydrated = await hydrateSingleReturn(updated);
+			dispatchRmaStatusEmail(hydrated);
 			return {
-				returnRequest: await hydrateSingleReturn(updated),
+				returnRequest: hydrated,
 			};
 		},
 
@@ -1353,68 +1573,14 @@ export function createReturnsService(
 				reviewerId: actor.id,
 				qcResult: input.qcResult,
 				qcNotes: input.qcNotes?.trim() || null,
+				qcEvidenceUrls: input.qcEvidenceUrls ?? [],
 				restockReturnedItem: input.restockReturnedItem,
 				exchangeShipmentInput,
 				now: now(),
 			});
 
 			const hydrated = await hydrateSingleReturn(returnRecord);
-
-			if (
-				hydrated.status === "approved" ||
-				hydrated.status === "rejected" ||
-				hydrated.status === "qc_passed" ||
-				hydrated.status === "qc_failed" ||
-				hydrated.status === "exchange_shipped" ||
-				hydrated.status === "refunded"
-			) {
-				const notifyStatus = hydrated.status;
-				void (async () => {
-					const [orderRow] = await db
-						.select({
-							orderNumber: orders.orderNumber,
-							customerEmailSnapshot: orders.customerEmailSnapshot,
-							shippingAddressSnapshot: orders.shippingAddressSnapshot,
-						})
-						.from(orders)
-						.where(eq(orders.id, hydrated.orderId))
-						.limit(1);
-
-					if (!orderRow?.customerEmailSnapshot) {
-						return;
-					}
-
-					await emailOrchestrator.onRmaStatusChanged({
-						rmaNumber: hydrated.rmaNumber,
-						orderId: hydrated.orderId,
-						orderNumber: orderRow.orderNumber,
-						customerEmail: orderRow.customerEmailSnapshot,
-						customerName:
-							orderRow.shippingAddressSnapshot.recipientName ||
-							"Pelanggan Noctura",
-						requestType: hydrated.requestType,
-						status: notifyStatus,
-						originalItemLabel: hydrated.orderItem
-							? `${hydrated.orderItem.productNameSnapshot} — ${hydrated.orderItem.colorSnapshot} · ${hydrated.orderItem.sizeSnapshot}`
-							: "Produk Noctura",
-						replacementItemLabel: hydrated.replacementVariant
-							? `${hydrated.replacementVariant.colorName} · ${hydrated.replacementVariant.sizeLabel}`
-							: undefined,
-						exchangeAwbNumber:
-							hydrated.exchangeShipment?.awbNumber ?? undefined,
-						exchangeCourierLabel: hydrated.exchangeShipment
-							? `${hydrated.exchangeShipment.courierCode.toUpperCase()} — ${hydrated.exchangeShipment.courierService}`
-							: undefined,
-						refundAmountIdr: hydrated.refundAmountIdr ?? undefined,
-						decisionNotes: hydrated.qcNotes ?? undefined,
-					});
-				})().catch((err) => {
-					console.warn(
-						"[ReturnsService] Gagal mengirim email pembaruan RMA:",
-						err,
-					);
-				});
-			}
+			dispatchRmaStatusEmail(hydrated);
 
 			return {
 				returnRequest: hydrated,

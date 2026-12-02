@@ -26,6 +26,8 @@ export const adminOperationsKeys = {
 	returns: ["admin", "returns"] as const,
 	returnsList: (query: AdminReturnsQuery) =>
 		[...adminOperationsKeys.returns, "list", query] as const,
+	returnsDetail: (returnId: string) =>
+		[...adminOperationsKeys.returns, "detail", returnId] as const,
 	refunds: ["admin", "refunds"] as const,
 	refundsList: (query: AdminRefundsQuery) =>
 		[...adminOperationsKeys.refunds, "list", query] as const,
@@ -69,8 +71,11 @@ export const adminReturnsQueryOptions = (query: AdminReturnsQuery) =>
 			const client = await getIsomorphicApi();
 			const res = await client.admin.returns.$get({
 				query: {
+					...(query.tab ? { tab: query.tab } : {}),
 					...(query.status ? { status: query.status } : {}),
 					...(query.requestType ? { requestType: query.requestType } : {}),
+					search: query.search,
+					...(query.sort ? { sort: query.sort } : {}),
 					page: String(query.page),
 					limit: String(query.limit),
 				},
@@ -84,6 +89,27 @@ export const adminReturnsQueryOptions = (query: AdminReturnsQuery) =>
 
 export function useAdminReturnsQuery(query: AdminReturnsQuery) {
 	return useQuery(adminReturnsQueryOptions(query));
+}
+
+export const adminReturnDetailQueryOptions = (returnId: string) =>
+	queryOptions({
+		queryKey: adminOperationsKeys.returnsDetail(returnId),
+		enabled: Boolean(returnId),
+		staleTime: 1000 * 10,
+		queryFn: async (): Promise<RmaActionResponse> => {
+			const client = await getIsomorphicApi();
+			const res = await client.admin.returns[":id"].$get({
+				param: { id: returnId },
+			});
+			if (!res.ok) {
+				throw await parseAdminOpsError(res, "Gagal memuat detail tiket RMA.");
+			}
+			return (await res.json()) as RmaActionResponse;
+		},
+	});
+
+export function useAdminReturnDetailQuery(returnId: string) {
+	return useQuery(adminReturnDetailQueryOptions(returnId));
 }
 
 export const adminRefundsQueryOptions = (query: AdminRefundsQuery) =>

@@ -1,18 +1,27 @@
-import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import {
-	AlertCircle,
-	CheckCircle2,
-	CreditCard,
-	Landmark,
-	Loader2,
+	createColumnHelper,
+	flexRender,
+	type PaginationState,
+	rowPaginationFeature,
+	rowSortingFeature,
+	type SortingState,
+	tableFeatures,
+	useTable,
+} from "@tanstack/react-table";
+import {
+	ArrowUpDown,
+	ChevronLeft,
+	ChevronRight,
+	ClipboardCheck,
+	Eye,
 	RefreshCw,
-	// ShieldCheck,
+	Search,
 } from "lucide-react";
-import { useState } from "react";
-import {
-	ImageUpload,
-	type ImageUploadValue,
-} from "@/components/common/image-upload";
+import { debounce, useQueryStates } from "nuqs";
+import { useMemo, useState } from "react";
+import { QcInspectionDialog } from "@/components/admin/qc-inspection-dialog";
 import {
 	getRmaReasonCodeLabel,
 	getRmaRequestTypeLabel,
@@ -21,378 +30,85 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { formatIdr } from "@/lib/format";
 import {
+	adminReturnsSearchParsers,
+	toAdminReturnsQuery,
+	validateAdminReturnsSearch,
+} from "@/lib/params/admin-returns";
+import {
+	adminReturnsQueryOptions,
 	useAdminRefundsQuery,
-	useAdminReturnsQuery,
-	useCompleteQcMutation,
-	useConfirmManualRefundMutation,
-	useExecuteAdminRefundMutation,
-	useReviewRmaMutation,
 } from "@/lib/queries/admin-refunds";
-import { ReturnApiError } from "@/lib/queries/returns";
+import { cn } from "@/lib/utils";
 import type { PaymentRefundDto } from "@/shared/schemas/refunds";
-import type { RmaRequestDto } from "@/shared/schemas/returns";
+import {
+	ADMIN_RETURNS_TABS,
+	type AdminReturnsSortOption,
+	type AdminReturnsTab,
+	type RmaRequestDto,
+} from "@/shared/schemas/returns";
 
-export const Route = createFileRoute("/_admin/admin/returns/")({
-	component: AdminReturnsAndRefundsPage,
+const adminReturnsTableFeatures = tableFeatures({
+	rowSortingFeature,
+	rowPaginationFeature,
 });
+
+const columnHelper = createColumnHelper<
+	typeof adminReturnsTableFeatures,
+	RmaRequestDto
+>();
+
+const ADMIN_RETURNS_TAB_LABELS: Record<AdminReturnsTab, string> = {
+	all: "Semua",
+	requested: "Menunggu Review CS",
+	approved: "Disetujui (Menunggu Paket)",
+	item_shipped_back: "Paket Tiba di Gudang",
+	qc_passed: "QC Lolos",
+	qc_failed: "QC Ditolak",
+	completed: "Selesai",
+};
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
 	dateStyle: "medium",
 	timeStyle: "short",
 });
 
-function AdminRmaActionCard({
-	rma,
-	role,
-	onSuccessMessage,
-	onErrorMessage,
-}: {
-	rma: RmaRequestDto;
-	role: string;
-	onSuccessMessage: (msg: string) => void;
-	onErrorMessage: (msg: string) => void;
-}) {
-	const reviewMutation = useReviewRmaMutation();
-	const qcMutation = useCompleteQcMutation();
-	const executeRefundMutation = useExecuteAdminRefundMutation();
-	const confirmManualMutation = useConfirmManualRefundMutation();
-
-	const [proofUploads, setProofUploads] = useState<ImageUploadValue[]>([]);
-	const [transferReference, setTransferReference] = useState("");
-	const [confirmNotes, setConfirmNotes] = useState("");
-
-	const canReview = role === "admin" || role === "cs_staff";
-	const canQc = role === "admin" || role === "warehouse_staff";
-	const isAdmin = role === "admin";
-
-	const handleReview = async (action: "approve" | "reject") => {
-		try {
-			await reviewMutation.mutateAsync({
-				returnId: rma.id,
-				payload: {
-					action,
-					notes:
-						action === "reject"
-							? "Ditolak oleh Customer Service setelah peninjauan bukti."
-							: "Disetujui oleh Customer Service.",
-				},
-			});
-			onSuccessMessage(
-				`Tiket ${rma.rmaNumber} berhasil ${action === "approve" ? "disetujui" : "ditolak"}.`,
-			);
-		} catch (err) {
-			onErrorMessage(
-				err instanceof ReturnApiError ? err.message : "Gagal review RMA.",
-			);
-		}
-	};
-
-	const handleQc = async (qcResult: "qc_passed" | "qc_failed") => {
-		try {
-			await qcMutation.mutateAsync({
-				returnId: rma.id,
-				payload: {
-					qcResult,
-					restockReturnedItem: qcResult === "qc_passed",
-					qcNotes:
-						qcResult === "qc_passed"
-							? "Hangtag utuh dan kondisi pakaian memenuhi standar QC."
-							: "Kondisi pakaian tidak lolos inspeksi QC gudang.",
-				},
-			});
-			onSuccessMessage(
-				`Hasil QC (${qcResult}) tersimpan untuk ${rma.rmaNumber}.`,
-			);
-		} catch (err) {
-			onErrorMessage(
-				err instanceof ReturnApiError ? err.message : "Gagal menyimpan QC.",
-			);
-		}
-	};
-
-	const handleExecuteRefund = async () => {
-		try {
-			const result = await executeRefundMutation.mutateAsync({
-				returnId: rma.id,
-				payload: {
-					...(proofUploads[0]?.url
-						? { proofImageUrl: proofUploads[0].url }
-						: {}),
-					...(transferReference.trim()
-						? { transferReference: transferReference.trim() }
-						: {}),
-				},
-			});
-			onSuccessMessage(
-				`Refund ${result.refund.refundKey} (${result.refund.refundChannel}) diproses: status ${result.refund.status}.`,
-			);
-		} catch (err) {
-			onErrorMessage(
-				err instanceof ReturnApiError
-					? err.message
-					: "Gagal mengeksekusi refund.",
-			);
-		}
-	};
-
-	const handleConfirmManual = async () => {
-		if (!rma.refund || !proofUploads[0]?.url) {
-			onErrorMessage(
-				"Unggah foto bukti transfer bank via ImageKit terlebih dahulu.",
-			);
-			return;
-		}
-		try {
-			const result = await confirmManualMutation.mutateAsync({
-				refundId: rma.refund.id,
-				payload: {
-					proofImageUrl: proofUploads[0].url,
-					...(transferReference.trim()
-						? { transferReference: transferReference.trim() }
-						: {}),
-					...(confirmNotes.trim() ? { notes: confirmNotes.trim() } : {}),
-				},
-			});
-			onSuccessMessage(
-				`Refund manual ${result.refund.refundKey} berhasil dikonfirmasi lunas.`,
-			);
-		} catch (err) {
-			onErrorMessage(
-				err instanceof ReturnApiError
-					? err.message
-					: "Gagal mengonfirmasi refund manual.",
-			);
-		}
-	};
-
-	const showManualProofStep =
-		isAdmin &&
-		rma.requestType === "refund" &&
-		rma.status === "qc_passed" &&
-		rma.refund?.refundChannel === "manual_bank_transfer" &&
-		rma.refund?.status === "processing";
-
-	return (
-		<article className="border border-border bg-card p-5 space-y-4">
-			<div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-				<div className="space-y-1">
-					<div className="flex flex-wrap items-center gap-2 text-xs">
-						<span className="font-mono font-semibold text-foreground">
-							{rma.rmaNumber}
-						</span>
-						<span className="text-muted-foreground">·</span>
-						<span className="font-mono text-muted-foreground">
-							Order {rma.orderNumber ?? rma.orderId}
-						</span>
-						<Badge variant="outline" className="text-[10px] uppercase">
-							{getRmaRequestTypeLabel(rma.requestType)}
-						</Badge>
-					</div>
-					<p className="text-[11px] text-muted-foreground">
-						{DATE_TIME_FORMATTER.format(new Date(rma.createdAt))} · Alasan:{" "}
-						{getRmaReasonCodeLabel(rma.reasonCode)}
-					</p>
-				</div>
-				<RmaStatusBadge status={rma.status} />
-			</div>
-
-			<div className="grid gap-4 text-xs md:grid-cols-2">
-				{rma.orderItem && (
-					<div className="border border-border bg-muted/15 p-3 space-y-1">
-						<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-							Item Diretur
-						</p>
-						<p className="font-medium text-foreground">
-							{rma.orderItem.productNameSnapshot}
-						</p>
-						<p className="text-muted-foreground">
-							{rma.orderItem.colorSnapshot} · Size {rma.orderItem.sizeSnapshot}{" "}
-							· {formatIdr(rma.orderItem.subtotalIdr)}
-						</p>
-					</div>
-				)}
-
-				{rma.requestType === "refund" && (
-					<div className="border border-border bg-muted/15 p-3 space-y-1">
-						<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-							Informasi Refund
-						</p>
-						<p className="font-mono font-semibold text-foreground">
-							{formatIdr(
-								rma.refund?.amountIdr ??
-									rma.refundAmountIdr ??
-									rma.orderItem?.subtotalIdr ??
-									0,
-							)}
-						</p>
-						{rma.refund ? (
-							<p className="text-[11px] text-muted-foreground">
-								Kanal:{" "}
-								<span className="font-mono text-foreground">
-									{rma.refund.refundChannel}
-								</span>{" "}
-								· Status:{" "}
-								<span className="font-mono text-foreground">
-									{rma.refund.status}
-								</span>
-							</p>
-						) : (
-							<p className="text-[11px] text-muted-foreground">
-								Belum dieksekusi oleh admin.
-							</p>
-						)}
-						{rma.refund?.manualBankInfo && (
-							<p className="text-[11px] text-muted-foreground">
-								Rekening: {rma.refund.manualBankInfo.bankName} ·{" "}
-								<span className="font-mono">
-									{rma.refund.manualBankInfo.accountNumber}
-								</span>{" "}
-								({rma.refund.manualBankInfo.accountHolderName})
-							</p>
-						)}
-					</div>
-				)}
-			</div>
-
-			<div className="flex flex-wrap items-center gap-2 pt-1">
-				{canReview && rma.status === "requested" && (
-					<>
-						<Button
-							size="sm"
-							onClick={() => void handleReview("approve")}
-							disabled={reviewMutation.isPending}
-							className="rounded-none text-xs uppercase tracking-wider"
-						>
-							Setujui RMA
-						</Button>
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={() => void handleReview("reject")}
-							disabled={reviewMutation.isPending}
-							className="rounded-none text-xs uppercase tracking-wider"
-						>
-							Tolak RMA
-						</Button>
-					</>
-				)}
-
-				{canQc && rma.status === "item_shipped_back" && (
-					<>
-						<Button
-							size="sm"
-							onClick={() => void handleQc("qc_passed")}
-							disabled={qcMutation.isPending}
-							className="rounded-none text-xs uppercase tracking-wider"
-						>
-							Lolos QC (qc_passed)
-						</Button>
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={() => void handleQc("qc_failed")}
-							disabled={qcMutation.isPending}
-							className="rounded-none text-xs uppercase tracking-wider"
-						>
-							Gagal QC (qc_failed)
-						</Button>
-					</>
-				)}
-
-				{isAdmin &&
-					rma.requestType === "refund" &&
-					rma.status === "qc_passed" &&
-					(!rma.refund ||
-						rma.refund.status === "requested" ||
-						rma.refund.status === "failed") && (
-						<Button
-							size="sm"
-							onClick={() => void handleExecuteRefund()}
-							disabled={executeRefundMutation.isPending}
-							className="rounded-none text-xs uppercase tracking-wider"
-						>
-							{executeRefundMutation.isPending ? (
-								<Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-							) : (
-								<CreditCard className="h-3.5 w-3.5 mr-1.5" />
-							)}
-							Eksekusi Refund
-						</Button>
-					)}
-			</div>
-
-			{showManualProofStep && (
-				<div className="border border-border bg-muted/15 p-4 space-y-4">
-					<div className="space-y-1">
-						<p className="text-xs font-medium text-foreground">
-							Konfirmasi Bukti Transfer Bank Manual ({rma.refund?.refundKey})
-						</p>
-						<p className="text-[11px] text-muted-foreground">
-							Unggah bukti transfer bank via ImageKit untuk menandai refund
-							sebagai <code className="font-mono">confirmed</code>.
-						</p>
-					</div>
-
-					<ImageUpload
-						purpose="refund_proof"
-						returnRequestId={rma.id}
-						maxFiles={1}
-						value={proofUploads}
-						onChange={setProofUploads}
-					/>
-
-					<div className="grid gap-3 sm:grid-cols-2">
-						<div className="space-y-1">
-							<Label htmlFor={`ref-${rma.id}`} className="text-xs">
-								Nomor Referensi Transfer (Opsional)
-							</Label>
-							<Input
-								id={`ref-${rma.id}`}
-								value={transferReference}
-								onChange={(e) => setTransferReference(e.target.value)}
-								placeholder="Contoh: TRF-BCA-20261202"
-								className="h-8 text-xs font-mono"
-							/>
-						</div>
-						<div className="space-y-1">
-							<Label htmlFor={`note-${rma.id}`} className="text-xs">
-								Catatan Rekonsiliasi (Opsional)
-							</Label>
-							<Input
-								id={`note-${rma.id}`}
-								value={confirmNotes}
-								onChange={(e) => setConfirmNotes(e.target.value)}
-								placeholder="Ditransfer via KlikBCA Bisnis"
-								className="h-8 text-xs"
-							/>
-						</div>
-					</div>
-
-					<div className="flex justify-end">
-						<Button
-							size="sm"
-							onClick={() => void handleConfirmManual()}
-							disabled={
-								confirmManualMutation.isPending || !proofUploads[0]?.url
-							}
-							className="rounded-none text-xs uppercase tracking-wider"
-						>
-							{confirmManualMutation.isPending ? (
-								<Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-							) : (
-								<Landmark className="h-3.5 w-3.5 mr-1.5" />
-							)}
-							Konfirmasi Transfer Refund
-						</Button>
-					</div>
-				</div>
-			)}
-		</article>
-	);
+function sortToTableSorting(sort: AdminReturnsSortOption): SortingState {
+	switch (sort) {
+		case "created_asc":
+			return [{ id: "createdAt", desc: false }];
+		case "updated_desc":
+			return [{ id: "updatedAt", desc: true }];
+		default:
+			return [{ id: "createdAt", desc: true }];
+	}
 }
+
+function tableSortingToApiSort(sorting: SortingState): AdminReturnsSortOption {
+	const first = sorting[0];
+	if (!first) return "created_desc";
+	if (first.id === "updatedAt") return "updated_desc";
+	return first.desc ? "created_desc" : "created_asc";
+}
+
+export const Route = createFileRoute("/_admin/admin/returns/")({
+	validateSearch: validateAdminReturnsSearch,
+	loaderDeps: ({ search }) => ({ filter: toAdminReturnsQuery(search) }),
+	loader: async ({ context, deps }) => {
+		await context.queryClient.ensureQueryData(
+			adminReturnsQueryOptions(deps.filter),
+		);
+	},
+	component: AdminReturnsAndRefundsPage,
+});
 
 function AdminRefundLedgerRow({ refund }: { refund: PaymentRefundDto }) {
 	return (
@@ -403,7 +119,9 @@ function AdminRefundLedgerRow({ refund }: { refund: PaymentRefundDto }) {
 			</td>
 			<td className="py-3 pr-4 font-mono">{refund.rmaNumber ?? "—"}</td>
 			<td className="py-3 pr-4">{refund.refundChannel}</td>
-			<td className="py-3 pr-4 font-mono">{formatIdr(refund.amountIdr)}</td>
+			<td className="py-3 pr-4 font-mono tabular-nums">
+				{formatIdr(refund.amountIdr)}
+			</td>
 			<td className="py-3 pr-4">
 				<Badge variant="outline" className="font-mono text-[10px] uppercase">
 					{refund.status}
@@ -420,101 +138,575 @@ function AdminRefundLedgerRow({ refund }: { refund: PaymentRefundDto }) {
 
 function AdminReturnsAndRefundsPage() {
 	const { role } = useRouteContext({ from: "/_admin" });
-	const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
-	const [errorMsg, setErrorMsg] = useState<string | null>(null);
+	const { filter } = Route.useLoaderDeps();
+	const canQc = role === "admin" || role === "warehouse_staff";
 
-	const returnsQuery = useAdminReturnsQuery({ page: 1, limit: 20 });
+	const [params, setParams] = useQueryStates(adminReturnsSearchParsers, {
+		history: "replace",
+	});
+	const [qcTarget, setQcTarget] = useState<RmaRequestDto | null>(null);
+
+	const returnsQuery = useQuery({
+		...adminReturnsQueryOptions(filter),
+		placeholderData: keepPreviousData,
+	});
 	const refundsQuery = useAdminRefundsQuery({ page: 1, limit: 20 });
+
+	const data = useMemo(
+		() => returnsQuery.data?.items ?? [],
+		[returnsQuery.data?.items],
+	);
+
+	const tabCounts = returnsQuery.data?.tabCounts ?? {
+		all: 0,
+		requested: 0,
+		approved: 0,
+		item_shipped_back: 0,
+		qc_passed: 0,
+		qc_failed: 0,
+		completed: 0,
+	};
+
+	const paginationMeta = returnsQuery.data?.pagination ?? {
+		page: filter.page,
+		limit: filter.limit,
+		total: 0,
+		totalPages: 1,
+		hasNextPage: false,
+		hasPrevPage: false,
+	};
+
+	const sortingState = useMemo(
+		() => sortToTableSorting(filter.sort ?? "created_desc"),
+		[filter.sort],
+	);
+
+	const paginationState = useMemo<PaginationState>(
+		() => ({
+			pageIndex: Math.max(0, filter.page - 1),
+			pageSize: filter.limit,
+		}),
+		[filter.page, filter.limit],
+	);
+
+	const columns = useMemo(
+		() =>
+			columnHelper.columns([
+				columnHelper.accessor("rmaNumber", {
+					id: "rmaNumber",
+					header: "No. Tiket RMA",
+					enableSorting: false,
+					cell: ({ row }) => {
+						const item = row.original;
+						return (
+							<div className="space-y-0.5 whitespace-nowrap">
+								<Link
+									to="/admin/returns/$id"
+									params={{ id: item.id }}
+									className="font-mono text-xs font-semibold text-foreground hover:underline"
+								>
+									{item.rmaNumber}
+								</Link>
+								<p className="font-mono text-[10px] text-muted-foreground">
+									{item.evidenceUrls.length} foto bukti
+								</p>
+							</div>
+						);
+					},
+				}),
+				columnHelper.accessor("orderNumber", {
+					id: "orderNumber",
+					header: "Pesanan",
+					enableSorting: false,
+					cell: ({ row }) => {
+						const item = row.original;
+						return (
+							<Link
+								to="/admin/orders/$id"
+								params={{ id: item.orderId }}
+								className="font-mono text-xs text-muted-foreground hover:text-foreground hover:underline whitespace-nowrap"
+							>
+								{item.orderNumber ?? item.orderId}
+							</Link>
+						);
+					},
+				}),
+				columnHelper.accessor("requestType", {
+					id: "requestType",
+					header: "Jenis",
+					enableSorting: false,
+					cell: ({ row }) => (
+						<Badge variant="outline" size="sm" className="whitespace-nowrap">
+							{getRmaRequestTypeLabel(row.original.requestType)}
+						</Badge>
+					),
+				}),
+				columnHelper.display({
+					id: "itemDetails",
+					header: "Produk & Pengganti",
+					cell: ({ row }) => {
+						const item = row.original;
+						return (
+							<div className="min-w-48 max-w-64 text-xs space-y-0.5">
+								<p className="font-medium text-foreground truncate">
+									{item.orderItem?.productNameSnapshot ?? "Produk Noctura"}
+								</p>
+								<p className="font-mono text-[11px] text-muted-foreground truncate">
+									{item.orderItem?.skuSnapshot ?? "—"} (
+									{item.orderItem?.sizeSnapshot ?? "—"})
+									{item.replacementVariant
+										? ` → ${item.replacementVariant.sizeLabel} (${item.replacementVariant.availableQuantity} ready)`
+										: ""}
+								</p>
+							</div>
+						);
+					},
+				}),
+				columnHelper.accessor("reasonCode", {
+					id: "reasonCode",
+					header: "Alasan",
+					enableSorting: false,
+					cell: ({ row }) => (
+						<span className="text-xs text-muted-foreground whitespace-nowrap">
+							{getRmaReasonCodeLabel(row.original.reasonCode)}
+						</span>
+					),
+				}),
+				columnHelper.accessor("status", {
+					id: "status",
+					header: "Status",
+					enableSorting: false,
+					cell: ({ row }) => <RmaStatusBadge status={row.original.status} />,
+				}),
+				columnHelper.accessor("createdAt", {
+					id: "createdAt",
+					header: "Tanggal",
+					enableSorting: true,
+					cell: ({ row }) => (
+						<span className="font-mono tabular-nums text-[11px] text-muted-foreground whitespace-nowrap">
+							{DATE_TIME_FORMATTER.format(new Date(row.original.createdAt))}
+						</span>
+					),
+				}),
+				columnHelper.display({
+					id: "actions",
+					header: () => <span className="sr-only">Aksi</span>,
+					cell: ({ row }) => {
+						const item = row.original;
+						return (
+							<div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+								{canQc && item.status === "item_shipped_back" && (
+									<Button
+										type="button"
+										size="sm"
+										onClick={() => setQcTarget(item)}
+										className="h-8 px-2.5 text-xs"
+									>
+										<ClipboardCheck className="h-3.5 w-3.5" />
+										Inspeksi QC
+									</Button>
+								)}
+								<Button
+									asChild
+									type="button"
+									variant="outline"
+									size="sm"
+									className="h-8 px-2.5 text-xs"
+								>
+									<Link to="/admin/returns/$id" params={{ id: item.id }}>
+										<Eye className="h-3.5 w-3.5" />
+										{item.status === "requested" ? "Tinjau" : "Rincian"}
+									</Link>
+								</Button>
+							</div>
+						);
+					},
+				}),
+			]),
+		[canQc],
+	);
+
+	const table = useTable({
+		features: adminReturnsTableFeatures,
+		data,
+		columns,
+		getRowId: (row) => row.id,
+		manualSorting: true,
+		manualPagination: true,
+		pageCount: paginationMeta.totalPages,
+		rowCount: paginationMeta.total,
+		state: {
+			sorting: sortingState,
+			pagination: paginationState,
+		},
+		onSortingChange: (updater) => {
+			const nextSorting =
+				typeof updater === "function" ? updater(sortingState) : updater;
+			void setParams({
+				sort: tableSortingToApiSort(nextSorting),
+				page: 1,
+			});
+		},
+		onPaginationChange: (updater) => {
+			const nextPagination =
+				typeof updater === "function" ? updater(paginationState) : updater;
+			void setParams({
+				page: nextPagination.pageIndex + 1,
+				limit: nextPagination.pageSize,
+			});
+		},
+	});
 
 	return (
 		<div className="space-y-8">
+			{/* Page Header */}
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h1 className="font-display text-2xl font-semibold tracking-tight">
-						Customer Care, RMA &amp; Refunds
+					<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+						RMA Inspection, QC &amp; Refunds
 					</h1>
-					<p className="text-xs text-muted-foreground mt-1">
-						Kelola persetujuan RMA, inspeksi QC gudang, eksekusi Midtrans Refund
-						API, dan rekonsiliasi transfer bank manual.
+					<p className="text-sm text-muted-foreground mt-1">
+						Tinjau pengajuan tukar ukuran dan retur pelanggan, verifikasi foto
+						hangtag, jalankan inspeksi QC gudang, serta proses refund.
 					</p>
 				</div>
-				<div className="flex items-center gap-2">
-					{/* <Badge variant="outline" className="font-mono text-xs uppercase">
-						<ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
-						Role: {role}
-					</Badge> */}
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() => {
+						void returnsQuery.refetch();
+						if (role === "admin") {
+							void refundsQuery.refetch();
+						}
+					}}
+					disabled={returnsQuery.isFetching}
+				>
+					<RefreshCw
+						className={cn(
+							"h-3.5 w-3.5",
+							returnsQuery.isFetching && "animate-spin",
+						)}
+					/>
+					Muat Ulang
+				</Button>
+			</div>
+
+			{/* Operational Queue Summary */}
+			<div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+				<div className="border border-border bg-card p-4">
+					<p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+						Total Tiket RMA
+					</p>
+					<p className="font-mono tabular-nums text-2xl font-semibold mt-1">
+						{tabCounts.all}
+					</p>
+					<p className="text-xs text-muted-foreground mt-1">
+						Seluruh pengajuan retur
+					</p>
+				</div>
+
+				<button
+					type="button"
+					onClick={() =>
+						void setParams({
+							tab: params.tab === "requested" ? "all" : "requested",
+							page: 1,
+						})
+					}
+					className={cn(
+						"border text-left p-4 transition-colors",
+						params.tab === "requested"
+							? "border-amber-500 bg-amber-500/10"
+							: "border-amber-500/35 bg-amber-500/5 hover:bg-amber-500/10",
+					)}
+				>
+					<p className="text-[11px] uppercase tracking-wider text-amber-700 dark:text-amber-400">
+						Menunggu Review CS
+					</p>
+					<p className="font-mono tabular-nums text-2xl font-semibold mt-1 text-amber-700 dark:text-amber-400">
+						{tabCounts.requested}
+					</p>
+					<p className="text-xs text-amber-700/80 dark:text-amber-400/80 mt-1">
+						Klik untuk filter antrean CS
+					</p>
+				</button>
+
+				<button
+					type="button"
+					onClick={() =>
+						void setParams({
+							tab:
+								params.tab === "item_shipped_back"
+									? "all"
+									: "item_shipped_back",
+							page: 1,
+						})
+					}
+					className={cn(
+						"border text-left p-4 transition-colors",
+						params.tab === "item_shipped_back"
+							? "border-blue-500 bg-blue-500/10"
+							: "border-blue-500/35 bg-blue-500/5 hover:bg-blue-500/10",
+					)}
+				>
+					<p className="text-[11px] uppercase tracking-wider text-blue-700 dark:text-blue-400">
+						Paket Tiba di Gudang
+					</p>
+					<p className="font-mono tabular-nums text-2xl font-semibold mt-1 text-blue-700 dark:text-blue-400">
+						{tabCounts.item_shipped_back}
+					</p>
+					<p className="text-xs text-blue-700/80 dark:text-blue-400/80 mt-1">
+						Siap diperiksa QC gudang
+					</p>
+				</button>
+
+				<div className="border border-emerald-500/35 bg-emerald-500/5 p-4">
+					<p className="text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+						QC Lolos / Selesai
+					</p>
+					<p className="font-mono tabular-nums text-2xl font-semibold mt-1 text-emerald-700 dark:text-emerald-400">
+						{tabCounts.qc_passed + tabCounts.completed}
+					</p>
+					<p className="text-xs text-emerald-700/80 dark:text-emerald-400/80 mt-1">
+						{tabCounts.qc_failed} ditolak QC
+					</p>
+				</div>
+			</div>
+
+			{/* Status Tabs & Search Toolbar */}
+			<div className="border border-border bg-card p-4 space-y-3">
+				<div
+					role="tablist"
+					aria-label="Filter status antrean RMA"
+					className="flex flex-wrap items-center gap-2"
+				>
+					{ADMIN_RETURNS_TABS.map((tab) => {
+						const active = params.tab === tab;
+						return (
+							<Button
+								key={tab}
+								type="button"
+								role="tab"
+								aria-selected={active}
+								size="sm"
+								variant={active ? "default" : "outline"}
+								onClick={() => void setParams({ tab, page: 1 })}
+								className="h-9 px-3 text-xs gap-2"
+							>
+								<span>{ADMIN_RETURNS_TAB_LABELS[tab]}</span>
+								<Badge
+									variant={active ? "secondary" : "muted"}
+									size="sm"
+									className="font-mono tabular-nums"
+								>
+									{tabCounts[tab]}
+								</Badge>
+							</Button>
+						);
+					})}
+				</div>
+
+				<div className="flex flex-col sm:flex-row gap-3">
+					<div className="relative flex-1">
+						<Search className="h-4 w-4 text-muted-foreground absolute left-3 top-3" />
+						<Input
+							value={params.search}
+							onChange={(e) => {
+								const nextSearch = e.target.value;
+								void setParams(
+									{ search: nextSearch, page: 1 },
+									{ limitUrlUpdates: nextSearch ? debounce(300) : undefined },
+								);
+							}}
+							placeholder="Cari nomor RMA, nomor pesanan, SKU, atau nama produk..."
+							aria-label="Cari tiket RMA"
+							className="pl-9"
+						/>
+					</div>
+
+					<Select
+						value={params.requestType}
+						onValueChange={(value) =>
+							void setParams({
+								requestType: value as "all" | "size_exchange" | "refund",
+								page: 1,
+							})
+						}
+					>
+						<SelectTrigger
+							aria-label="Filter jenis pengajuan RMA"
+							className="w-full sm:w-52 text-xs"
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="all">Semua Jenis Pengajuan</SelectItem>
+							<SelectItem value="size_exchange">Tukar Ukuran</SelectItem>
+							<SelectItem value="refund">Refund</SelectItem>
+						</SelectContent>
+					</Select>
+				</div>
+			</div>
+
+			{returnsQuery.isError && (
+				<div
+					role="alert"
+					className="border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs text-destructive"
+				>
+					{returnsQuery.error instanceof Error
+						? returnsQuery.error.message
+						: "Gagal memuat daftar antrean RMA."}
+				</div>
+			)}
+
+			{/* TanStack Table RMA Queue */}
+			<div className="border border-border bg-card overflow-x-auto">
+				<table className="w-full text-left border-collapse">
+					<thead>
+						{table.getHeaderGroups().map((headerGroup) => (
+							<tr
+								key={headerGroup.id}
+								className="border-b border-border bg-muted/30"
+							>
+								{headerGroup.headers.map((header) => {
+									const canSort = header.column.getCanSort();
+									const isSorted = header.column.getIsSorted();
+									return (
+										<th
+											key={header.id}
+											scope="col"
+											className="px-4 py-3 text-[11px] font-medium uppercase tracking-wider text-muted-foreground whitespace-nowrap"
+										>
+											{canSort ? (
+												<button
+													type="button"
+													onClick={header.column.getToggleSortingHandler()}
+													className={cn(
+														"inline-flex items-center gap-1.5 hover:text-foreground transition-colors",
+														isSorted && "text-foreground font-semibold",
+													)}
+												>
+													{flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+													<ArrowUpDown className="h-3 w-3" />
+												</button>
+											) : (
+												flexRender(
+													header.column.columnDef.header,
+													header.getContext(),
+												)
+											)}
+										</th>
+									);
+								})}
+							</tr>
+						))}
+					</thead>
+					<tbody className="divide-y divide-border">
+						{returnsQuery.isLoading ? (
+							<tr>
+								<td
+									colSpan={columns.length}
+									className="px-4 py-12 text-center text-xs text-muted-foreground"
+								>
+									Memuat antrean tiket RMA...
+								</td>
+							</tr>
+						) : table.getRowModel().rows.length === 0 ? (
+							<tr>
+								<td colSpan={columns.length} className="px-4 py-12 text-center">
+									<div className="space-y-2 max-w-md mx-auto">
+										<p className="text-sm font-medium text-foreground">
+											Tidak ada tiket RMA pada filter saat ini
+										</p>
+										<p className="text-xs text-muted-foreground">
+											Pilih tab status lainnya atau reset kata kunci pencarian.
+										</p>
+										{(params.search ||
+											params.tab !== "all" ||
+											params.requestType !== "all") && (
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												onClick={() =>
+													void setParams({
+														search: "",
+														tab: "all",
+														requestType: "all",
+														page: 1,
+													})
+												}
+											>
+												Reset Filter
+											</Button>
+										)}
+									</div>
+								</td>
+							</tr>
+						) : (
+							table.getRowModel().rows.map((row) => (
+								<tr
+									key={row.id}
+									className="hover:bg-muted/20 transition-colors"
+								>
+									{row.getAllCells().map((cell) => (
+										<td key={cell.id} className="px-4 py-3 align-middle">
+											{flexRender(
+												cell.column.columnDef.cell,
+												cell.getContext(),
+											)}
+										</td>
+									))}
+								</tr>
+							))
+						)}
+					</tbody>
+				</table>
+			</div>
+
+			{/* Server-Side Pagination */}
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-border bg-card px-4 py-3 text-xs">
+				<div className="text-muted-foreground font-mono tabular-nums">
+					Menampilkan <strong className="text-foreground">{data.length}</strong>{" "}
+					dari{" "}
+					<strong className="text-foreground">{paginationMeta.total}</strong>{" "}
+					tiket RMA · Halaman{" "}
+					<strong className="text-foreground">{paginationMeta.page}</strong> /{" "}
+					{Math.max(1, paginationMeta.totalPages)}
+				</div>
+
+				<div className="flex items-center gap-1.5">
 					<Button
+						type="button"
 						variant="outline"
 						size="sm"
-						onClick={() => {
-							void returnsQuery.refetch();
-							if (role === "admin") {
-								void refundsQuery.refetch();
-							}
-						}}
-						className="rounded-none text-xs uppercase tracking-wider"
+						disabled={!paginationMeta.hasPrevPage || returnsQuery.isFetching}
+						onClick={() =>
+							void setParams({ page: Math.max(1, filter.page - 1) })
+						}
+						className="h-8 px-2.5 text-xs"
 					>
-						<RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-						Muat Ulang
+						<ChevronLeft className="h-3.5 w-3.5" />
+						Sebelumnya
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={!paginationMeta.hasNextPage || returnsQuery.isFetching}
+						onClick={() => void setParams({ page: filter.page + 1 })}
+						className="h-8 px-2.5 text-xs"
+					>
+						Berikutnya
+						<ChevronRight className="h-3.5 w-3.5" />
 					</Button>
 				</div>
 			</div>
 
-			{feedbackMsg && (
-				<div
-					role="status"
-					className="flex items-start gap-2.5 border border-emerald-500/40 bg-emerald-500/5 px-4 py-3 text-xs text-emerald-700 dark:text-emerald-400"
-				>
-					<CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-					<span>{feedbackMsg}</span>
-				</div>
-			)}
-
-			{errorMsg && (
-				<div
-					role="alert"
-					className="flex items-start gap-2.5 border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs text-destructive"
-				>
-					<AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-					<span>{errorMsg}</span>
-				</div>
-			)}
-
-			<section className="space-y-4">
-				<h2 className="font-display text-lg font-semibold">
-					Antrean Tiket RMA ({returnsQuery.data?.items.length ?? 0})
-				</h2>
-
-				{returnsQuery.isLoading ? (
-					<div className="border border-border bg-card p-8 text-center text-xs text-muted-foreground">
-						<Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-						Memuat daftar RMA...
-					</div>
-				) : returnsQuery.data?.items.length ? (
-					<div className="space-y-4">
-						{returnsQuery.data.items.map((rma) => (
-							<AdminRmaActionCard
-								key={rma.id}
-								rma={rma}
-								role={role ?? "customer"}
-								onSuccessMessage={(msg) => {
-									setErrorMsg(null);
-									setFeedbackMsg(msg);
-								}}
-								onErrorMessage={(msg) => {
-									setFeedbackMsg(null);
-									setErrorMsg(msg);
-								}}
-							/>
-						))}
-					</div>
-				) : (
-					<div className="border border-border bg-card p-8 text-center text-xs text-muted-foreground">
-						Belum ada pengajuan RMA.
-					</div>
-				)}
-			</section>
-
+			{/* Admin Refund Reconciliation Ledger */}
 			{role === "admin" && (
 				<section className="space-y-4">
 					<h2 className="font-display text-lg font-semibold">
@@ -554,6 +746,14 @@ function AdminReturnsAndRefundsPage() {
 					</div>
 				</section>
 			)}
+
+			<QcInspectionDialog
+				open={Boolean(qcTarget)}
+				onOpenChange={(open) => {
+					if (!open) setQcTarget(null);
+				}}
+				rma={qcTarget}
+			/>
 		</div>
 	);
 }

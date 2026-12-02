@@ -337,6 +337,10 @@ export const returnRequests = pgTable(
 			{ onDelete: "restrict" },
 		),
 		evidenceUrls: jsonb("evidence_urls").$type<string[]>().notNull(),
+		qcEvidenceUrls: jsonb("qc_evidence_urls")
+			.$type<string[]>()
+			.default([])
+			.notNull(),
 		status: rmaStatusEnum("status").default("requested").notNull(),
 		returnCourier: varchar("return_courier", { length: 30 }),
 		returnAwb: varchar("return_awb", { length: 64 }),

@@ -204,6 +204,17 @@ export const qcRmaInspectionSchema = z
 			.trim()
 			.max(1000, "Catatan QC maksimal 1000 karakter.")
 			.optional(),
+		qcEvidenceUrls: z
+			.array(
+				z.url({
+					error: "URL foto bukti QC harus berupa URL yang valid.",
+				}),
+			)
+			.max(
+				MAX_EVIDENCE_URLS,
+				`Maksimal ${MAX_EVIDENCE_URLS} foto bukti inspeksi QC.`,
+			)
+			.optional(),
 		restockReturnedItem: z.boolean().default(true),
 		exchangeCourierCode: courierCodeSchema.optional(),
 		exchangeCourierService: z
@@ -238,12 +249,65 @@ export const qcRmaInspectionSchema = z
 
 export type QcRmaInspectionInput = z.infer<typeof qcRmaInspectionSchema>;
 
+export const ADMIN_RETURNS_TABS = [
+	"all",
+	"requested",
+	"approved",
+	"item_shipped_back",
+	"qc_passed",
+	"qc_failed",
+	"completed",
+] as const;
+
+export type AdminReturnsTab = (typeof ADMIN_RETURNS_TABS)[number];
+
+export const ADMIN_RETURNS_TAB_MAP: Record<
+	Exclude<AdminReturnsTab, "all">,
+	readonly RmaStatus[]
+> = {
+	requested: ["requested"],
+	approved: ["approved"],
+	item_shipped_back: ["item_shipped_back"],
+	qc_passed: ["qc_passed"],
+	qc_failed: ["qc_failed"],
+	completed: ["exchange_shipped", "refunded", "completed"],
+};
+
+export const ADMIN_RETURNS_SORT_OPTIONS = [
+	"created_desc",
+	"created_asc",
+	"updated_desc",
+] as const;
+
+export type AdminReturnsSortOption =
+	(typeof ADMIN_RETURNS_SORT_OPTIONS)[number];
+
+export const adminReturnsTabSchema = z.enum(ADMIN_RETURNS_TABS, {
+	error: "Tab antrean RMA tidak valid.",
+});
+
+export const adminReturnsSortSchema = z.enum(ADMIN_RETURNS_SORT_OPTIONS, {
+	error: "Opsi pengurutan antrean RMA tidak valid.",
+});
+
 export const adminReturnsQuerySchema = z.strictObject({
+	tab: z
+		.union([z.literal("").transform(() => undefined), adminReturnsTabSchema])
+		.optional(),
 	status: z
 		.union([z.literal("").transform(() => undefined), rmaStatusSchema])
 		.optional(),
 	requestType: z
 		.union([z.literal("").transform(() => undefined), rmaRequestTypeSchema])
+		.optional(),
+	search: z
+		.string()
+		.trim()
+		.max(120, "Kata kunci pencarian maksimal 120 karakter.")
+		.optional()
+		.transform((val) => (val && val.length > 0 ? val : undefined)),
+	sort: z
+		.union([z.literal("").transform(() => undefined), adminReturnsSortSchema])
 		.optional(),
 	...createPaginationQueryShape(
 		DEFAULT_ADMIN_RETURNS_LIMIT,
@@ -252,6 +316,7 @@ export const adminReturnsQuerySchema = z.strictObject({
 });
 
 export type AdminReturnsQuery = z.infer<typeof adminReturnsQuerySchema>;
+export type AdminReturnsTabCounts = Record<AdminReturnsTab, number>;
 
 export interface ReplacementVariantOption {
 	variantId: string;
@@ -315,6 +380,7 @@ export interface RmaRequestDto {
 	replacementVariantId: string | null;
 	replacementVariant: ReplacementVariantOption | null;
 	evidenceUrls: string[];
+	qcEvidenceUrls: string[];
 	status: RmaStatus;
 	returnCourier: string | null;
 	returnAwb: string | null;
@@ -350,6 +416,7 @@ export interface RmaActionResponse {
 export interface AdminReturnsListResponse {
 	items: RmaRequestDto[];
 	pagination: PaginationMeta;
+	tabCounts: AdminReturnsTabCounts;
 }
 
 export function serializeReturnWindow(

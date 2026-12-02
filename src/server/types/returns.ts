@@ -1,4 +1,5 @@
 import type { ShippingAddressSnapshot } from "@/db/schema/orders";
+import type { emailOrchestrator } from "@/server/services/email/email-orchestrator";
 import type {
 	AdminReturnsListResponse,
 	AdminReturnsQuery,
@@ -93,6 +94,7 @@ export interface ReturnsRecord {
 	reasonDetail: string | null;
 	replacementVariantId: string | null;
 	evidenceUrls: string[];
+	qcEvidenceUrls?: string[];
 	status: RmaStatus;
 	returnCourier: string | null;
 	returnAwb: string | null;
@@ -161,9 +163,16 @@ export interface ReturnsRepository {
 	findSettledPaymentByOrderId?(
 		orderId: string,
 	): Promise<RefundPaymentRecord | null>;
-	listAdminReturns(
-		query: AdminReturnsQuery,
-	): Promise<{ rows: ReturnsRecord[]; total: number }>;
+	findOrderEmailContext?(orderId: string): Promise<{
+		orderNumber: string;
+		customerEmail: string;
+		customerName: string;
+	} | null>;
+	listAdminReturns(query: AdminReturnsQuery): Promise<{
+		rows: ReturnsRecord[];
+		total: number;
+		countsByStatus?: Array<{ status: RmaStatus; total: number }>;
+	}>;
 	createReturnRequest(
 		input: CreateReturnRequestPersistenceInput,
 	): Promise<ReturnsRecord>;
@@ -195,6 +204,7 @@ export interface ReturnsRepository {
 		reviewerId: string;
 		qcResult: "qc_passed" | "qc_failed";
 		qcNotes: string | null;
+		qcEvidenceUrls?: string[];
 		restockReturnedItem: boolean;
 		exchangeShipmentInput?: ExchangeOutboundShipmentCreateInput;
 		now: Date;
@@ -206,6 +216,7 @@ export interface ReturnsRepository {
 
 export interface ReturnsServiceDeps {
 	repository?: ReturnsRepository;
+	emailOrchestrator?: Pick<typeof emailOrchestrator, "onRmaStatusChanged">;
 	now?: () => Date;
 	generateRmaNumber?: (referenceTime: Date) => string;
 }

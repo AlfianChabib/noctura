@@ -1,0 +1,1 @@
+ALTER TABLE "return_requests" ADD COLUMN "qc_evidence_urls" jsonb DEFAULT '[]' NOT NULL;

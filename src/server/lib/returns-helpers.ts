@@ -168,6 +168,7 @@ export function mapReturnRecordToDto(
 			? mapVariantToReplacementOption(relations.replacementVariant)
 			: null,
 		evidenceUrls: record.evidenceUrls,
+		qcEvidenceUrls: record.qcEvidenceUrls ?? [],
 		status: record.status,
 		returnCourier: record.returnCourier,
 		returnAwb: record.returnAwb,

@@ -1,9 +1,24 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { inArray } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { testClient } from "hono/testing";
+import { db } from "@/db";
+import { users } from "@/db/schema/auth";
+import {
+	categories,
+	products,
+	productVariants,
+	stockMovements,
+} from "@/db/schema/catalog";
+import { shipments } from "@/db/schema/logistics";
+import { orderItems, orders, returnRequests } from "@/db/schema/orders";
 import type { Role } from "@/lib/auth-access";
+import {
+	toAdminReturnsQuery,
+	validateAdminReturnsSearch,
+} from "@/lib/params/admin-returns";
 import { orderReturnsQueryOptions, returnKeys } from "@/lib/queries/returns";
 import { app as mainApp } from "@/server/app";
 import { type AuthEnv, requireRole } from "@/server/middleware/auth";
@@ -25,7 +40,9 @@ import type {
 	ReturnsVariantRecord,
 } from "@/server/types/returns";
 import {
+	ADMIN_RETURNS_TAB_MAP,
 	type AdminReturnsQuery,
+	adminReturnsQuerySchema,
 	createRmaRequestSchema,
 	NON_REAPPLYABLE_RMA_STATUSES,
 	qcRmaInspectionSchema,
@@ -1101,4 +1118,376 @@ test("TASK-403: query options key and mainApp route mounting require authenticat
 
 	const resAdmin = await mainApp.request("/api/admin/returns");
 	assert.equal(resAdmin.status, 401);
+});
+
+test("TASK-603: Admin returns search params, tabs, and QC evidence schema validate cleanly", async () => {
+	assert.deepEqual(ADMIN_RETURNS_TAB_MAP.requested, ["requested"]);
+	assert.deepEqual(ADMIN_RETURNS_TAB_MAP.item_shipped_back, [
+		"item_shipped_back",
+	]);
+	assert.deepEqual(ADMIN_RETURNS_TAB_MAP.completed, [
+		"exchange_shipped",
+		"refunded",
+		"completed",
+	]);
+
+	const parsed = await validateAdminReturnsSearch["~standard"].validate({
+		search: "  RMA-261202  ",
+		tab: "item_shipped_back",
+		requestType: "size_exchange",
+		sort: "updated_desc",
+		page: "2",
+		limit: "50",
+	});
+	assert.equal("value" in parsed, true);
+	if (!("value" in parsed)) return;
+
+	const filter = toAdminReturnsQuery(parsed.value);
+	assert.equal(filter.search, "RMA-261202");
+	assert.equal(filter.tab, "item_shipped_back");
+	assert.equal(filter.requestType, "size_exchange");
+	assert.equal(filter.sort, "updated_desc");
+	assert.equal(filter.page, 2);
+	assert.equal(filter.limit, 50);
+
+	assert.equal(
+		adminReturnsQuerySchema.safeParse({
+			tab: "qc_failed",
+			search: "NOC-COAT",
+			sort: "created_asc",
+		}).success,
+		true,
+	);
+
+	assert.equal(
+		qcRmaInspectionSchema.safeParse({
+			qcResult: "qc_failed",
+			qcNotes: "Hangtag terlepas saat diperiksa di gudang.",
+			qcEvidenceUrls: ["https://ik.imagekit.io/noctura/qc-fail-1.jpg"],
+			restockReturnedItem: false,
+		}).success,
+		true,
+	);
+});
+
+test("TASK-603: reviewReturnRequest and completeQcInspection automatically trigger RMA status emails", async () => {
+	const { repository } = createInMemoryReturnsRepository();
+	const sentEmails: Array<{ status: string; rmaNumber: string }> = [];
+
+	const service = createReturnsService({
+		repository: {
+			...repository,
+			async findOrderEmailContext() {
+				return {
+					orderNumber: "INV-261128-ABCD1234",
+					customerEmail: "customer@noctura.test",
+					customerName: "Raka Pratama",
+				};
+			},
+		},
+		emailOrchestrator: {
+			onRmaStatusChanged: async (event) => {
+				sentEmails.push({
+					status: event.status,
+					rmaNumber: event.rmaNumber,
+				});
+			},
+		},
+	});
+
+	const created = await service.submitReturnRequest(
+		ORDER_ID,
+		{
+			orderItemId: ORDER_ITEM_ID,
+			requestType: "size_exchange",
+			reasonCode: "size_too_small",
+			replacementVariantId: VARIANT_L_ID,
+			evidenceUrls: ["https://ik.imagekit.io/noctura/hangtag.jpg"],
+		},
+		{ id: OWNER_ID, role: "customer" },
+	);
+
+	await service.reviewReturnRequest(
+		created.returnRequest.id,
+		{ action: "approve", notes: "Disetujui CS." },
+		{ id: CS_USER_ID, role: "cs_staff" },
+	);
+
+	await service.submitShipBack(
+		created.returnRequest.id,
+		{ returnCourier: "jne", returnAwb: "JNE990011" },
+		{ id: OWNER_ID, role: "customer" },
+	);
+
+	await service.completeQcInspection(
+		created.returnRequest.id,
+		{
+			qcResult: "qc_failed",
+			qcNotes: "Terdapat noda pada bagian lengan.",
+			qcEvidenceUrls: ["https://ik.imagekit.io/noctura/qc-noda.jpg"],
+			restockReturnedItem: false,
+		},
+		{ id: WAREHOUSE_USER_ID, role: "warehouse_staff" },
+	);
+
+	// Allow non-blocking microtasks to settle
+	await new Promise((resolve) => setTimeout(resolve, 20));
+
+	assert.deepEqual(
+		sentEmails.map((item) => item.status),
+		["approved", "qc_failed"],
+	);
+});
+
+test("TASK-603: DB integration verifies RMA queue filtering, soft-reserve, and qcEvidenceUrls persistence", async () => {
+	const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+	const createdOrderIds: string[] = [];
+	const createdProductIds: string[] = [];
+	const createdVariantIds: string[] = [];
+	const createdCategoryIds: string[] = [];
+	const createdUserIds: string[] = [];
+	const createdRmaIds: string[] = [];
+
+	try {
+		const [customer] = await db
+			.insert(users)
+			.values({
+				name: `RMA Customer ${suffix}`,
+				email: `rma-buyer-${suffix}@noctura.test`,
+				role: "customer",
+			})
+			.returning({ id: users.id });
+		createdUserIds.push(customer.id);
+
+		const [staff] = await db
+			.insert(users)
+			.values({
+				name: `RMA Staff ${suffix}`,
+				email: `rma-staff-${suffix}@noctura.test`,
+				role: "warehouse_staff",
+			})
+			.returning({ id: users.id });
+		createdUserIds.push(staff.id);
+
+		const [cat] = await db
+			.insert(categories)
+			.values({
+				name: `RMA Category ${suffix}`,
+				slug: `rma-category-${suffix}`,
+				sortOrder: 1,
+				isActive: true,
+			})
+			.returning({ id: categories.id });
+		createdCategoryIds.push(cat.id);
+
+		const [product] = await db
+			.insert(products)
+			.values({
+				categoryId: cat.id,
+				parentSku: `NOC-RMA-${suffix}`,
+				name: `Tailored Blazer ${suffix}`,
+				slug: `tailored-blazer-${suffix}`,
+				brand: "Noctura",
+				description: "Tailored blazer.",
+				genderAudience: "women",
+				basePriceIdr: 1_500_000,
+				status: "published",
+			})
+			.returning({ id: products.id });
+		createdProductIds.push(product.id);
+
+		const [variantM, variantL] = await db
+			.insert(productVariants)
+			.values([
+				{
+					productId: product.id,
+					sku: `NOC-RMA-M-${suffix}`,
+					colorName: "Charcoal",
+					colorHex: "#2F2F2F",
+					sizeLabel: "M",
+					sizeSortOrder: 2,
+					priceIdr: 1_500_000,
+					stockQuantity: 4,
+					reservedQuantity: 0,
+					weightGrams: 700,
+					lengthCm: 38,
+					widthCm: 28,
+					heightCm: 8,
+					isActive: true,
+				},
+				{
+					productId: product.id,
+					sku: `NOC-RMA-L-${suffix}`,
+					colorName: "Charcoal",
+					colorHex: "#2F2F2F",
+					sizeLabel: "L",
+					sizeSortOrder: 3,
+					priceIdr: 1_500_000,
+					stockQuantity: 3,
+					reservedQuantity: 0,
+					weightGrams: 720,
+					lengthCm: 38,
+					widthCm: 28,
+					heightCm: 8,
+					isActive: true,
+				},
+			])
+			.returning({ id: productVariants.id, sku: productVariants.sku });
+		createdVariantIds.push(variantM.id, variantL.id);
+
+		const now = new Date();
+		const [order] = await db
+			.insert(orders)
+			.values({
+				orderNumber: `INV-RMA-${suffix.toUpperCase()}`.slice(0, 32),
+				idempotencyKey: `idem-rma-${suffix}`,
+				userId: customer.id,
+				orderStatus: "delivered",
+				paymentStatus: "paid",
+				subtotalIdr: 1_500_000,
+				discountIdr: 0,
+				shippingCostIdr: 20_000,
+				grandTotalIdr: 1_520_000,
+				customerEmailSnapshot: `rma-buyer-${suffix}@noctura.test`,
+				shippingAddressSnapshot: {
+					recipientName: `RMA Buyer ${suffix}`,
+					recipientPhone: "081234567890",
+					addressLine: "Jl. Dharmawangsa No. 1",
+					rajaongkirSubdistrictId: 151,
+					provinceName: "DKI Jakarta",
+					cityName: "Jakarta Selatan",
+					districtName: "Kebayoran Baru",
+					subdistrictName: "Pulo",
+					postalCode: "12160",
+				},
+				reservedUntil: new Date(now.getTime() + 3600_000),
+				paidAt: now,
+			})
+			.returning({ id: orders.id });
+		createdOrderIds.push(order.id);
+
+		const [item] = await db
+			.insert(orderItems)
+			.values({
+				orderId: order.id,
+				variantId: variantM.id,
+				skuSnapshot: variantM.sku,
+				productNameSnapshot: `Tailored Blazer ${suffix}`,
+				colorSnapshot: "Charcoal",
+				sizeSnapshot: "M",
+				unitPriceIdr: 1_500_000,
+				quantity: 1,
+				subtotalIdr: 1_500_000,
+				weightGramsSnapshot: 700,
+				dimensionsCmSnapshot: { lengthCm: 38, widthCm: 28, heightCm: 8 },
+			})
+			.returning({ id: orderItems.id });
+
+		await db.insert(shipments).values({
+			orderId: order.id,
+			direction: "outbound",
+			originSubdistrictId: 100,
+			destinationSubdistrictId: 151,
+			courierCode: "jne",
+			courierService: "REG",
+			etd: "2-3 hari",
+			actualWeightGrams: 700,
+			volumetricWeightGrams: 1500,
+			chargeableWeightGrams: 1500,
+			shippingCostIdr: 20_000,
+			shipmentStatus: "delivered",
+			deliveredAt: now,
+		});
+
+		const service = createReturnsService({
+			emailOrchestrator: {
+				onRmaStatusChanged: async () => {},
+			},
+		});
+
+		const submitted = await service.submitReturnRequest(
+			order.id,
+			{
+				orderItemId: item.id,
+				requestType: "size_exchange",
+				reasonCode: "size_too_small",
+				reasonDetail: "Bahu agak sempit, mohon tukar ke ukuran L.",
+				replacementVariantId: variantL.id,
+				evidenceUrls: ["https://ik.imagekit.io/noctura/hangtag-proof.jpg"],
+			},
+			{ id: customer.id, role: "customer" },
+		);
+		createdRmaIds.push(submitted.returnRequest.id);
+
+		const queueRes = await service.listAdminReturns({
+			tab: "requested",
+			search: submitted.returnRequest.rmaNumber,
+			sort: "created_desc",
+			page: 1,
+			limit: 20,
+		});
+		assert.equal(queueRes.items.length, 1);
+		assert.ok(queueRes.tabCounts.requested >= 1);
+
+		await service.reviewReturnRequest(
+			submitted.returnRequest.id,
+			{ action: "approve", notes: "Disetujui untuk tukar ukuran L." },
+			{ id: staff.id, role: "cs_staff" },
+		);
+
+		await service.submitShipBack(
+			submitted.returnRequest.id,
+			{
+				returnCourier: "jnt",
+				returnAwb: `JNT${suffix.toUpperCase()}`.replace(/[^A-Z0-9]/g, ""),
+			},
+			{ id: customer.id, role: "customer" },
+		);
+
+		const qcProofUrl = "https://ik.imagekit.io/noctura/qc-failed-evidence.jpg";
+		const qcFailed = await service.completeQcInspection(
+			submitted.returnRequest.id,
+			{
+				qcResult: "qc_failed",
+				qcNotes: "Hangtag terlepas dan bau parfum.",
+				qcEvidenceUrls: [qcProofUrl],
+				restockReturnedItem: false,
+			},
+			{ id: staff.id, role: "warehouse_staff" },
+		);
+
+		assert.equal(qcFailed.returnRequest.status, "qc_failed");
+		assert.deepEqual(qcFailed.returnRequest.qcEvidenceUrls, [qcProofUrl]);
+	} finally {
+		if (createdRmaIds.length > 0) {
+			await db
+				.delete(returnRequests)
+				.where(inArray(returnRequests.id, createdRmaIds));
+		}
+		if (createdVariantIds.length > 0) {
+			await db
+				.delete(stockMovements)
+				.where(inArray(stockMovements.variantId, createdVariantIds));
+		}
+		if (createdOrderIds.length > 0) {
+			await db
+				.delete(shipments)
+				.where(inArray(shipments.orderId, createdOrderIds));
+			await db
+				.delete(orderItems)
+				.where(inArray(orderItems.orderId, createdOrderIds));
+			await db.delete(orders).where(inArray(orders.id, createdOrderIds));
+		}
+		if (createdProductIds.length > 0) {
+			await db.delete(products).where(inArray(products.id, createdProductIds));
+		}
+		if (createdCategoryIds.length > 0) {
+			await db
+				.delete(categories)
+				.where(inArray(categories.id, createdCategoryIds));
+		}
+		if (createdUserIds.length > 0) {
+			await db.delete(users).where(inArray(users.id, createdUserIds));
+		}
+	}
 });

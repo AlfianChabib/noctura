@@ -32,6 +32,7 @@ import { Route as AdminAdminOrdersIdRouteImport } from './routes/_admin/admin/or
 import { Route as AdminAdminProductsIndexRouteImport } from './routes/_admin/admin/products/index'
 import { Route as AdminAdminProductsNewRouteImport } from './routes/_admin/admin/products/new'
 import { Route as AdminAdminReturnsIndexRouteImport } from './routes/_admin/admin/returns/index'
+import { Route as AdminAdminReturnsIdRouteImport } from './routes/_admin/admin/returns/$id'
 import { Route as AuthenticatedOrdersIdIndexRouteImport } from './routes/_authenticated/orders/$id/index'
 import { Route as AuthenticatedOrdersIdReturnRouteImport } from './routes/_authenticated/orders/$id/return'
 import { Route as AuthenticatedOrdersOrderIdSuccessRouteImport } from './routes/_authenticated/orders/$orderId/success'
@@ -152,6 +153,11 @@ const AdminAdminReturnsIndexRoute = AdminAdminReturnsIndexRouteImport.update({
   path: '/admin/returns/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAdminReturnsIdRoute = AdminAdminReturnsIdRouteImport.update({
+  id: '/admin/returns/$id',
+  path: '/admin/returns/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AuthenticatedOrdersIdIndexRoute =
   AuthenticatedOrdersIdIndexRouteImport.update({
     id: '/orders/$id/',
@@ -195,6 +201,7 @@ export interface FileRoutesByFullPath {
   '/orders/': typeof AuthenticatedOrdersIndexRoute
   '/admin/orders/$id': typeof AdminAdminOrdersIdRoute
   '/admin/products/new': typeof AdminAdminProductsNewRoute
+  '/admin/returns/$id': typeof AdminAdminReturnsIdRoute
   '/orders/$id/return': typeof AuthenticatedOrdersIdReturnRoute
   '/orders/$orderId/success': typeof AuthenticatedOrdersOrderIdSuccessRoute
   '/admin/inventory/': typeof AdminAdminInventoryIndexRoute
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AuthenticatedOrdersIndexRoute
   '/admin/orders/$id': typeof AdminAdminOrdersIdRoute
   '/admin/products/new': typeof AdminAdminProductsNewRoute
+  '/admin/returns/$id': typeof AdminAdminReturnsIdRoute
   '/orders/$id/return': typeof AuthenticatedOrdersIdReturnRoute
   '/orders/$orderId/success': typeof AuthenticatedOrdersOrderIdSuccessRoute
   '/admin/inventory': typeof AdminAdminInventoryIndexRoute
@@ -252,6 +260,7 @@ export interface FileRoutesById {
   '/_authenticated/orders/': typeof AuthenticatedOrdersIndexRoute
   '/_admin/admin/orders/$id': typeof AdminAdminOrdersIdRoute
   '/_admin/admin/products/new': typeof AdminAdminProductsNewRoute
+  '/_admin/admin/returns/$id': typeof AdminAdminReturnsIdRoute
   '/_authenticated/orders/$id/return': typeof AuthenticatedOrdersIdReturnRoute
   '/_authenticated/orders/$orderId/success': typeof AuthenticatedOrdersOrderIdSuccessRoute
   '/_admin/admin/inventory/': typeof AdminAdminInventoryIndexRoute
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/orders/'
     | '/admin/orders/$id'
     | '/admin/products/new'
+    | '/admin/returns/$id'
     | '/orders/$id/return'
     | '/orders/$orderId/success'
     | '/admin/inventory/'
@@ -308,6 +318,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/admin/orders/$id'
     | '/admin/products/new'
+    | '/admin/returns/$id'
     | '/orders/$id/return'
     | '/orders/$orderId/success'
     | '/admin/inventory'
@@ -337,6 +348,7 @@ export interface FileRouteTypes {
     | '/_authenticated/orders/'
     | '/_admin/admin/orders/$id'
     | '/_admin/admin/products/new'
+    | '/_admin/admin/returns/$id'
     | '/_authenticated/orders/$id/return'
     | '/_authenticated/orders/$orderId/success'
     | '/_admin/admin/inventory/'
@@ -524,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAdminReturnsIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/admin/returns/$id': {
+      id: '/_admin/admin/returns/$id'
+      path: '/admin/returns/$id'
+      fullPath: '/admin/returns/$id'
+      preLoaderRoute: typeof AdminAdminReturnsIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_authenticated/orders/$id/': {
       id: '/_authenticated/orders/$id/'
       path: '/orders/$id'
@@ -559,6 +578,7 @@ interface AdminRouteChildren {
   AdminAdminIndexRoute: typeof AdminAdminIndexRoute
   AdminAdminOrdersIdRoute: typeof AdminAdminOrdersIdRoute
   AdminAdminProductsNewRoute: typeof AdminAdminProductsNewRoute
+  AdminAdminReturnsIdRoute: typeof AdminAdminReturnsIdRoute
   AdminAdminInventoryIndexRoute: typeof AdminAdminInventoryIndexRoute
   AdminAdminOrdersIndexRoute: typeof AdminAdminOrdersIndexRoute
   AdminAdminProductsIndexRoute: typeof AdminAdminProductsIndexRoute
@@ -570,6 +590,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAdminIndexRoute: AdminAdminIndexRoute,
   AdminAdminOrdersIdRoute: AdminAdminOrdersIdRoute,
   AdminAdminProductsNewRoute: AdminAdminProductsNewRoute,
+  AdminAdminReturnsIdRoute: AdminAdminReturnsIdRoute,
   AdminAdminInventoryIndexRoute: AdminAdminInventoryIndexRoute,
   AdminAdminOrdersIndexRoute: AdminAdminOrdersIndexRoute,
   AdminAdminProductsIndexRoute: AdminAdminProductsIndexRoute,

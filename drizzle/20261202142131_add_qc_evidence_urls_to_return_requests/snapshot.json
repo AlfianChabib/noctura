@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dbd6fe71-e86e-4db5-bce5-0b0d4451df84",
+  "prevIds": [
+    "0e3d2f15-2845-48a1-a255-0d00cf6d2e42"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "return_requests",
+        "qc_evidence_urls"
+      ],
+      "writes": [
+        "s|col|public.return_requests.qc_evidence_urls",
+        "n|col|public.return_requests.qc_evidence_urls",
+        "e|col|public.return_requests.qc_evidence_urls"
+      ],
+      "reads": [
+        "n|tbl|public.return_requests",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "return_requests",
+        "name": "qc_evidence_urls",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
