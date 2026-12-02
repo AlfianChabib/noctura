@@ -1,278 +1,166 @@
-Welcome to your new TanStack Start app!
+# NOCTURA — Fashion E-Commerce Platform
 
-# Getting Started
+Noctura adalah platform e-commerce fashion B2C untuk pasar Indonesia yang dibangun dengan arsitektur *full-stack type-safe* berbasis **TanStack Start**, **Hono**, **Drizzle ORM (PostgreSQL / Neon)**, **Better Auth**, **Midtrans Snap**, **RajaOngkir Komerce V2**, dan **ImageKit**, serta siap di-deploy ke **Cloudflare Workers**.
 
-To run this application:
+---
+
+## Arsitektur & Tech Stack
+
+- **Frontend & SSR**: TanStack Start, TanStack Router (file-based routing), TanStack Query, TanStack Form, TanStack Table, Zustand, `nuqs`, Tailwind CSS v4, Radix UI, Lucide React
+- **Backend API & Validasi**: Hono (`/api/$` proxy di `src/routes/api/$.ts` menuju `src/server/app.ts`) dengan `hc<AppType>` RPC, Zod v4 (`src/shared/schemas/`), `@t3-oss/env-core` (`src/env.ts` + hidrasi runtime publik di `src/lib/public-env.ts`)
+- **Database & Autentikasi**: PostgreSQL via `@neondatabase/serverless` + Drizzle ORM (`src/db/`, `drizzle.config.ts`), Better Auth dengan 5 role RBAC (`customer`, `warehouse_staff`, `cs_staff`, `merchandiser`, `admin` di `src/lib/auth-access.ts`)
+- **Pembayaran & Logistik**: Midtrans Snap API + verifikasi webhook SHA-512 idempoten, RajaOngkir Komerce V2 (Direct Search kelurahan, kalkulasi berat volumetrik, cache ongkir, pelacakan resi AWB)
+- **Media & Storage**: ImageKit DAM (`src/lib/imagekit.ts`, `src/server/services/media.service.ts`)
+- **Deployment & Tooling**: Cloudflare Workers (`@cloudflare/vite-plugin`, `wrangler.jsonc`), Biome (`biome.json`), TypeScript, `tsx` + `node:test`
+
+---
+
+## Fitur Utama
+
+- **Storefront & Katalog Fashion** (`/`, `/products`, `/products/$slug`): Filter multi-faset berbasis URL, pemilih warna & ukuran, panduan ukuran, wishlist (`/wishlist`), JSON-LD Schema.org SEO, dan `sitemap.xml`.
+- **Keranjang Tamu & Sinkronisasi**: Penyimpanan keranjang lokal via Zustand (`src/store/guest-cart.store.ts`) yang otomatis digabungkan saat login (`POST /api/cart/merge`) dengan penyesuaian terhadap sisa stok riil.
+- **Checkout Atomik & Ongkir Volumetrik** (`/checkout`):
+  - Pencarian alamat kelurahan/kode pos via RajaOngkir Direct Search (`GET /api/shipping/destinations`) dan manajemen buku alamat (`/account`).
+  - Perhitungan berat aktual vs volumetrik dengan caching tarif (`POST /api/shipping/quote`, tabel `shipping_rate_cache`).
+  - Validasi kode voucher (`POST /api/vouchers/validate`: persen, nominal tetap, gratis ongkir).
+  - Transaksi checkout atomik dengan header `Idempotency-Key` dan penguncian baris PostgreSQL `SELECT ... FOR UPDATE` (`POST /api/checkout`) untuk mencegah *overselling*.
+  - Pembayaran Midtrans Snap + retry token (`POST /api/orders/:id/retry-payment`), handler webhook SHA-512 (`POST /api/webhooks/midtrans`), dan worker pembersihan reservasi stok kedaluwarsa (`npm run worker:stock-cleaner`).
+- **Post-Purchase, Faktur A4 & Pelacakan Resi AWB** (`/orders`, `/orders/$id`, `/orders/$orderId/success`):
+  - Riwayat pesanan dengan tab status dan pagination.
+  - Faktur penjualan elektronik siap cetak (`@media print` A4).
+  - Pelacakan resi AWB (`GET /api/orders/:id/tracking`) dengan cache 30 menit, validasi 5 digit terakhir telepon penerima untuk JNE, sinkronisasi otomatis status `delivered` + aktivasi jendela retur H+7, serta tautan portal resmi untuk ekspedisi non-tracking (`sicepat`, `ide`, `sentral`, `rex`).
+- **Panel Admin & Merchandiser** (`/admin`, `/admin/products`, `/admin/products/new`, `/admin/products/$id/edit`): Pengelolaan katalog produk, matriks varian SKU, stok, dan unggah foto ke ImageKit.
+
+---
+
+## Struktur Proyek
+
+```text
+src/
+├── components/        # Komponen UI (storefront, catalog, checkout, orders, admin, form, ui)
+├── db/                # Koneksi Neon/Drizzle & skema PostgreSQL (src/db/schema/)
+├── hooks/             # Custom React hooks (useMidtransSnap, useSyncCart, useDestinationSearch, dll.)
+├── integrations/      # Provider TanStack Query & Better Auth header
+├── lib/               # Utilitas bersama, API client RPC, auth, ImageKit, query options, public-env
+├── routes/            # Halaman TanStack Router (_authenticated, _admin, api/$, auth, products)
+├── server/            # Aplikasi Hono, middleware RBAC/validasi/error, routes, services, types, workers
+├── shared/            # Skema Zod v4 & helper murni yang dipakai bersama oleh client & server
+└── store/             # Client UI state Zustand (guest cart, auth modal, toast, UI)
+scripts/               # Utilitas CLI (migrasi prod, seed akun RBAC, worker stok kedaluwarsa)
+tests/                 # Suite unit & integrasi (node:test + tsx)
+drizzle/               # Berkas migrasi SQL Drizzle
+```
+
+---
+
+## Cara Penggunaan (Menjalankan Secara Lokal)
+
+### 1. Prasyarat
+- **Node.js** 22+ dan **npm**
+- Database **PostgreSQL** (direkomendasikan **Neon**)
+- Kredensial API untuk **Midtrans** (Sandbox/Production), **RajaOngkir Komerce V2**, dan **ImageKit**
+
+### 2. Instalasi Dependensi
 
 ```bash
 npm install
+```
+
+### 3. Konfigurasi Environment (`.env`)
+Salin `.env.example` menjadi `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Isi nilai pada `.env` (minimal variabel berikut untuk menjalankan fitur penuh):
+- **Database**: `DATABASE_URL` dan `DATABASE_URL_POOLER`
+- **Better Auth**: `BETTER_AUTH_SECRET` (minimal 32 karakter) dan `BETTER_AUTH_URL` (`http://localhost:3000` untuk lokal)
+- **App**: `VITE_APP_TITLE`, `VITE_APP_URL` (`http://localhost:3000` untuk lokal)
+- **Midtrans**: `MIDTRANS_IS_PRODUCTION`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_SIGNATURE_SECRET_KEY`, `MIDTRANS_SNAP_URL`, `VITE_MIDTRANS_CLIENT_KEY`, `VITE_MIDTRANS_SNAP_URL`
+- **RajaOngkir V2**: `RAJAONGKIR_BASE_URL`, `RAJAONGKIR_API_KEY`, `RAJAONGKIR_ORIGIN_SUBDISTRICT_ID`
+- **ImageKit**: `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_URL_ENDPOINT`, `VITE_IMAGEKIT_PUBLIC_KEY`, `VITE_IMAGEKIT_URL_ENDPOINT`
+
+### 4. Migrasi Database & Seed Akun Demo
+
+Jalankan migrasi skema PostgreSQL ke database Anda:
+
+```bash
+npm run db:migrate
+```
+
+*(Atau `npm run db:push` untuk sinkronisasi cepat di lingkungan dev).*
+
+Untuk membuat akun uji coba bagi seluruh role RBAC (`admin`, `merchandiser`, `warehouse_staff`, `cs_staff`, `customer`):
+
+```bash
+npm run db:seed:accounts
+```
+
+Daftar akun default yang dibuat oleh `scripts/seed-accounts.ts` (password dev default: `NocturaDev!2026`, atau atur melalui `SEED_DEFAULT_PASSWORD`):
+- `admin@noctura.id` (`admin`)
+- `merchandiser@noctura.id` (`merchandiser`)
+- `warehouse@noctura.id` (`warehouse_staff`)
+- `cs@noctura.id` (`cs_staff`)
+- `customer@noctura.id` (`customer`)
+
+### 5. Menjalankan Server Development
+
+```bash
 npm run dev
 ```
 
-# Building For Production
+Aplikasi akan berjalan di `http://localhost:3000`.
 
-To build this application for production:
+> **Catatan Pengujian Webhook Midtrans Lokal**:
+> Server Midtrans tidak dapat mengirim webhook ke `http://localhost:3000`. Untuk menguji update status pembayaran otomatis (VA/QRIS/Simulator) secara lokal, ekspos port `3000` menggunakan tunnel (mis. `cloudflared` atau `ngrok`) dan daftarkan URL `https://<domain-tunnel>/api/webhooks/midtrans` pada **Midtrans Dashboard → Settings → Configuration → Payment Notification URL**.
 
-```bash
-npm run build
-```
+---
 
-## Styling
+## Deploy ke Cloudflare Workers
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+Proyek ini menggunakan satu sumber konfigurasi `.env` agar mudah di-deploy ke Cloudflare Workers tanpa konflik dengan `wrangler.jsonc` maupun `.env.production`:
 
-### Removing Tailwind CSS
-
-If you prefer not to use Tailwind CSS:
-
-1. Remove the demo pages in `src/routes/demo/`
-2. Replace the Tailwind import in `src/styles.css` with your own styles
-3. Remove `tailwindcss()` from the plugins array in `vite.config.ts`
-4. Remove `@tailwindcss/vite` and `tailwindcss` from `package.json`
-
-## Linting & Formatting
-
-This project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:
-
-
-```bash
-npm run lint
-npm run format
-npm run check
-```
-
-
-## Deploy to Cloudflare Workers
-
-This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
-
-1. Install Wrangler: `npm install -g wrangler`
-2. Authenticate: `wrangler login`
-3. Deploy: `npx wrangler deploy`
-
-For production env vars, run `wrangler secret put MY_VAR` for each secret listed in `.env.example`. Public (non-secret) vars go in `wrangler.jsonc` under `vars`.
-
-KV, D1, R2, and Durable Object bindings are configured in `wrangler.jsonc` — see https://developers.cloudflare.com/workers/wrangler/configuration/.
-
-
-## Shadcn
-
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
-
-```bash
-pnpm dlx shadcn@latest add button
-```
-
-
-## Setting up Neon
-
-When running the `dev` command, `vite-plugin-neon-new` will identify there is not a database setup. It will then create and seed a claimable database.
-
-It is the same process as [Neon Launchpad](https://neon.new).
-
-> [!IMPORTANT]  
-> Claimable databases expire in 72 hours.
-
-
-## Setting up Better Auth
-
-1. Generate and set the `BETTER_AUTH_SECRET` environment variable in your `.env.local`:
+1. **Siapkan `.env` untuk domain target** (pastikan `BETTER_AUTH_URL` dan `VITE_APP_URL` mengarah ke domain Worker Anda, mis. `https://noctura.example.com`, serta konsisten antara kunci Sandbox/Production Midtrans dan URL `snap.js`).
+2. **Opsi A — Deploy via Cloudflare Dashboard (Git Integration)**:
+   - Buka **Workers & Pages → Worker Anda → Settings → Variables and Secrets**.
+   - Pilih **Paste / Import `.env`** lalu tempel seluruh isi `.env` Anda.
+   - *(Konfigurasi runtime publik seperti `VITE_MIDTRANS_CLIENT_KEY` dan `VITE_IMAGEKIT_URL_ENDPOINT` otomatis dihidrasi saat SSR dari runtime Worker).*
+3. **Opsi B — Deploy via Wrangler CLI**:
 
    ```bash
-   npx -y @better-auth/cli secret
+   npx wrangler login
+   npm run cf:secrets:prod
+   npm run deploy:prod
    ```
 
-2. Visit the [Better Auth documentation](https://www.better-auth.com) to unlock the full potential of authentication in your app.
+---
 
-### Adding a Database (Optional)
+## Daftar Perintah Penting
 
-Better Auth can work in stateless mode, but to persist user data, add a database:
+| Perintah | Kegunaan |
+| :--- | :--- |
+| `npm run dev` | Menjalankan dev server Vite + TanStack Start di port `3000` |
+| `npm run build` | Build aplikasi client & SSR Cloudflare Worker untuk produksi |
+| `npm run preview` | Preview hasil build secara lokal |
+| `npm run check` | Menjalankan lint dan cek format Biome pada seluruh proyek |
+| `npm run format` / `npm run lint` | Menjalankan formatter atau linter Biome |
+| `npm run db:generate` | Generate file migrasi Drizzle dari `src/db/schema/` |
+| `npm run db:migrate` | Menjalankan migrasi Drizzle ke database lokal/target |
+| `npm run db:migrate:prod` | Menjalankan migrasi produksi (`scripts/db-migrate-prod.ts`) |
+| `npm run db:studio` | Membuka Drizzle Studio untuk inspeksi database |
+| `npm run db:seed:accounts` | Membuat akun demo untuk seluruh role RBAC |
+| `npm run worker:stock-cleaner` | Menjalankan worker pelepasan reservasi stok pesanan kedaluwarsa |
+| `npm run cf:secrets:prod` | Mengunggah seluruh variabel `.env` sebagai secrets ke Cloudflare Worker `noctura` |
+| `npm run deploy:prod` | Build produksi dan deploy ke Cloudflare Workers (`--env production`) |
 
-```typescript
-// src/lib/auth.ts
-import { betterAuth } from "better-auth";
-import { Pool } from "pg";
-
-export const auth = betterAuth({
-  database: new Pool({
-    connectionString: process.env.DATABASE_URL,
-  }),
-  // ... rest of config
-});
-```
-
-Then run migrations:
+### Pengujian & Typecheck
 
 ```bash
-npx -y @better-auth/cli migrate
+# TypeScript typecheck
+npx tsc --noEmit
+
+# Menjalankan file pengujian (contoh)
+npx tsx --test tests/tracking-waybill.test.ts
+npx tsx --test tests/public-env.test.ts
 ```
-
-
-## T3Env
-
-- You can use T3Env to add type safety to your environment variables.
-- Add Environment variables to the `src/env.mjs` file.
-- Use the environment variables in your code.
-
-### Usage
-
-```ts
-import { env } from "#/env";
-
-console.log(env.VITE_APP_TITLE);
-```
-
-
-
-
-
-
-## Routing
-
-This project uses [TanStack Router](https://tanstack.com/router) with file-based routing. Routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you render `{children}` in the `shellComponent`.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
-
-export const Route = createRootRoute({
-  head: () => ({
-    meta: [
-      { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'My App' },
-    ],
-  }),
-  shellComponent: ({ children }) => (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        <header>
-          <nav>
-            <Link to="/">Home</Link>
-            <Link to="/about">About</Link>
-          </nav>
-        </header>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  ),
-})
-```
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-## Server Functions
-
-TanStack Start provides server functions that allow you to write server-side code that seamlessly integrates with your client components.
-
-```tsx
-import { createServerFn } from '@tanstack/react-start'
-
-const getServerTime = createServerFn({
-  method: 'GET',
-}).handler(async () => {
-  return new Date().toISOString()
-})
-
-// Use in a component
-function MyComponent() {
-  const [time, setTime] = useState('')
-  
-  useEffect(() => {
-    getServerTime().then(setTime)
-  }, [])
-  
-  return <div>Server time: {time}</div>
-}
-```
-
-## API Routes
-
-You can create API routes by using the `server` property in your route definitions:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-import { json } from '@tanstack/react-start'
-
-export const Route = createFileRoute('/api/hello')({
-  server: {
-    handlers: {
-      GET: () => json({ message: 'Hello, World!' }),
-    },
-  },
-})
-```
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/people')({
-  loader: async () => {
-    const response = await fetch('https://swapi.dev/api/people')
-    return response.json()
-  },
-  component: PeopleComponent,
-})
-
-function PeopleComponent() {
-  const data = Route.useLoaderData()
-  return (
-    <ul>
-      {data.results.map((person) => (
-        <li key={person.name}>{person.name}</li>
-      ))}
-    </ul>
-  )
-}
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-
-
-# Learn More
-
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-For TanStack Start specific documentation, visit [TanStack Start](https://tanstack.com/start).

@@ -19,6 +19,8 @@
     "deploy": "npm run build && wrangler deploy",
     "deploy:dev": "npm run build:dev && wrangler deploy --env development",
     "deploy:prod": "npm run build:prod && wrangler deploy --env production",
+    "cf:secrets": "wrangler secret bulk .env",
+    "cf:secrets:prod": "wrangler secret bulk .env --env production",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate:prod": "tsx scripts/db-migrate-prod.ts",
@@ -80,7 +82,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "wrangler": "^4.167.0"
+    "wrangler": "^4.170.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -89,5 +91,8 @@
       "sharp",
       "workerd"
     ]
+  },
+  "allowScripts": {
+    "workerd@1.20261129.1": true
   }
 }

@@ -3,10 +3,8 @@ import { z } from "zod";
 
 const processEnv: Record<string, string | undefined> =
 	typeof process !== "undefined" ? process.env : {};
-const importMetaEnv: Record<string, string | undefined> =
-	typeof import.meta !== "undefined" && import.meta.env
-		? (import.meta.env as unknown as Record<string, string | undefined>)
-		: {};
+const hasImportMetaEnv =
+	typeof import.meta !== "undefined" && !!import.meta.env;
 
 export const env = createEnv({
 	isServer: typeof window === "undefined",
@@ -85,7 +83,9 @@ export const env = createEnv({
 	 * Mapping runtime variables from process.env and import.meta.env.
 	 */
 	runtimeEnv: {
-		NODE_ENV: processEnv.NODE_ENV || importMetaEnv.MODE,
+		NODE_ENV:
+			processEnv.NODE_ENV ||
+			(hasImportMetaEnv ? import.meta.env.MODE : undefined),
 		PORT: processEnv.PORT,
 		SERVER_URL: processEnv.SERVER_URL,
 		DATABASE_URL: processEnv.DATABASE_URL,
@@ -109,19 +109,36 @@ export const env = createEnv({
 		IMAGEKIT_PUBLIC_KEY: processEnv.IMAGEKIT_PUBLIC_KEY,
 		IMAGEKIT_PRIVATE_KEY: processEnv.IMAGEKIT_PRIVATE_KEY,
 		IMAGEKIT_URL_ENDPOINT: processEnv.IMAGEKIT_URL_ENDPOINT,
-		VITE_APP_TITLE: importMetaEnv.VITE_APP_TITLE || processEnv.VITE_APP_TITLE,
-		VITE_APP_URL: importMetaEnv.VITE_APP_URL || processEnv.VITE_APP_URL,
+		// Access `import.meta.env.VITE_*` directly so Vite replaces them statically in client bundles.
+		VITE_APP_TITLE:
+			(hasImportMetaEnv ? import.meta.env.VITE_APP_TITLE : undefined) ||
+			processEnv.VITE_APP_TITLE,
+		VITE_APP_URL:
+			(hasImportMetaEnv ? import.meta.env.VITE_APP_URL : undefined) ||
+			processEnv.VITE_APP_URL ||
+			processEnv.BETTER_AUTH_URL,
 		VITE_MIDTRANS_CLIENT_KEY:
-			importMetaEnv.VITE_MIDTRANS_CLIENT_KEY ||
-			processEnv.VITE_MIDTRANS_CLIENT_KEY,
+			(hasImportMetaEnv
+				? import.meta.env.VITE_MIDTRANS_CLIENT_KEY
+				: undefined) ||
+			processEnv.VITE_MIDTRANS_CLIENT_KEY ||
+			processEnv.MIDTRANS_CLIENT_KEY,
 		VITE_MIDTRANS_SNAP_URL:
-			importMetaEnv.VITE_MIDTRANS_SNAP_URL || processEnv.VITE_MIDTRANS_SNAP_URL,
+			(hasImportMetaEnv ? import.meta.env.VITE_MIDTRANS_SNAP_URL : undefined) ||
+			processEnv.VITE_MIDTRANS_SNAP_URL ||
+			processEnv.MIDTRANS_SNAP_URL,
 		VITE_IMAGEKIT_PUBLIC_KEY:
-			importMetaEnv.VITE_IMAGEKIT_PUBLIC_KEY ||
-			processEnv.VITE_IMAGEKIT_PUBLIC_KEY,
+			(hasImportMetaEnv
+				? import.meta.env.VITE_IMAGEKIT_PUBLIC_KEY
+				: undefined) ||
+			processEnv.VITE_IMAGEKIT_PUBLIC_KEY ||
+			processEnv.IMAGEKIT_PUBLIC_KEY,
 		VITE_IMAGEKIT_URL_ENDPOINT:
-			importMetaEnv.VITE_IMAGEKIT_URL_ENDPOINT ||
-			processEnv.VITE_IMAGEKIT_URL_ENDPOINT,
+			(hasImportMetaEnv
+				? import.meta.env.VITE_IMAGEKIT_URL_ENDPOINT
+				: undefined) ||
+			processEnv.VITE_IMAGEKIT_URL_ENDPOINT ||
+			processEnv.IMAGEKIT_URL_ENDPOINT,
 	},
 
 	skipValidation:

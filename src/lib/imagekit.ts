@@ -1,3 +1,5 @@
+import { getPublicEnv } from "@/lib/public-env";
+
 export const IMAGEKIT_UPLOAD_URL =
 	"https://upload.imagekit.io/api/v1/files/upload";
 
@@ -16,14 +18,7 @@ export interface FashionImageOptions {
 const DEFAULT_WIDTHS = [400, 800, 1200] as const;
 
 function getClientImageKitEndpoint(): string | undefined {
-	if (typeof import.meta !== "undefined" && import.meta.env) {
-		const metaEnv = import.meta.env as unknown as Record<
-			string,
-			string | undefined
-		>;
-		return metaEnv.VITE_IMAGEKIT_URL_ENDPOINT;
-	}
-	return undefined;
+	return getPublicEnv().VITE_IMAGEKIT_URL_ENDPOINT;
 }
 
 /**

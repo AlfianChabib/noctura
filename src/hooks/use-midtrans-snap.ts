@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { env } from "@/env";
+import { getPublicEnv } from "@/lib/public-env";
 
 export const DEFAULT_MIDTRANS_SANDBOX_SNAP_URL =
 	"https://app.sandbox.midtrans.com/snap/snap.js";
@@ -49,13 +50,16 @@ let inFlightSnapLoad: Promise<MidtransSnapGlobal> | null = null;
 export function resolveMidtransClientConfig(
 	overrides?: Partial<MidtransClientConfig>,
 ): MidtransClientConfig {
+	const runtimePublicEnv = getPublicEnv();
 	const clientKey = (
 		overrides?.clientKey ??
+		runtimePublicEnv.VITE_MIDTRANS_CLIENT_KEY ??
 		env.VITE_MIDTRANS_CLIENT_KEY ??
 		""
 	).trim();
 	const snapUrl = (
 		overrides?.snapUrl ??
+		runtimePublicEnv.VITE_MIDTRANS_SNAP_URL ??
 		env.VITE_MIDTRANS_SNAP_URL ??
 		DEFAULT_MIDTRANS_SANDBOX_SNAP_URL
 	).trim();

@@ -13,6 +13,8 @@ import { AuthPromptModal } from "@/components/auth/auth-prompt-modal";
 import { Toaster } from "@/components/ui/toaster";
 import { useGuestCartHydration } from "@/hooks/use-cart-count";
 import { useSyncCart } from "@/hooks/use-sync-cart";
+import { setPublicRuntimeEnv } from "@/lib/public-env";
+import { getPublicEnvFn } from "@/server/public-env";
 import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
 import appCss from "../styles.css?url";
 
@@ -21,6 +23,8 @@ interface MyRouterContext {
 }
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
+	staleTime: Number.POSITIVE_INFINITY,
+	loader: () => getPublicEnvFn(),
 	head: () => ({
 		meta: [
 			{
@@ -164,6 +168,8 @@ function RootNotFoundComponent() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+	const publicEnv = Route.useLoaderData();
+	setPublicRuntimeEnv(publicEnv);
 	useGuestCartHydration();
 	useSyncCart();
 

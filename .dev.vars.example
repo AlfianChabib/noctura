@@ -1,24 +1,34 @@
 # ==============================================================================
 # Cloudflare Worker / Wrangler Local Development Secrets (.dev.vars)
 # ==============================================================================
-# Copy this file to `.dev.vars` for local `wrangler dev` execution.
+# Optional: For `wrangler dev`, you can copy `.env` directly to `.dev.vars`.
+# For Cloudflare Workers deployment, copy-paste `.env` into Dashboard
+# (Settings -> Variables and Secrets) or run: `npm run cf:secrets:prod`.
 # Sensitive secrets must NOT be committed to version control.
 # ==============================================================================
 
-# Database
+# App & Auth URLs
+NODE_ENV="development"
+BETTER_AUTH_URL="http://localhost:3000"
+BETTER_AUTH_SECRET="1a40a6aab8acbb9494d61d1b08e2381c7048e597e8706aacd5829bf5171d1e80"
+VITE_APP_TITLE="Noctura Fashion Store"
+VITE_APP_URL="http://localhost:3000"
+
+# Database (PostgreSQL / Neon)
 DATABASE_URL="postgresql://username:password@localhost:5432/noctura_dev"
 DATABASE_URL_POOLER="postgresql://username:password@localhost:5432/noctura_dev?sslmode=verify-full"
 
-# Better Auth (Min 32 characters)
-BETTER_AUTH_SECRET="1a40a6aab8acbb9494d61d1b08e2381c7048e597e8706aacd5829bf5171d1e80"
-BETTER_AUTH_URL="http://localhost:3000"
-
-# Midtrans
+# Midtrans Payment Gateway
+MIDTRANS_IS_PRODUCTION="false"
 MIDTRANS_SERVER_KEY="SB-Mid-server-xxxx"
 MIDTRANS_CLIENT_KEY="SB-Mid-client-xxxx"
 MIDTRANS_SIGNATURE_SECRET_KEY="midtrans-secret-xxxx"
+MIDTRANS_SNAP_URL="https://app.sandbox.midtrans.com/snap/snap.js"
+VITE_MIDTRANS_CLIENT_KEY="SB-Mid-client-xxxx"
+VITE_MIDTRANS_SNAP_URL="https://app.sandbox.midtrans.com/snap/snap.js"
 
 # RajaOngkir Komerce V2
+RAJAONGKIR_BASE_URL="https://rajaongkir.komerce.id/api/v1/"
 RAJAONGKIR_API_KEY="rajaongkir-key-xxxx"
 RAJAONGKIR_ORIGIN_SUBDISTRICT_ID="5779"
 
@@ -30,3 +40,5 @@ RESEND_WEBHOOK_SECRET="whsec_xxxx"
 IMAGEKIT_PUBLIC_KEY="public_xxxx="
 IMAGEKIT_PRIVATE_KEY="private_xxxx="
 IMAGEKIT_URL_ENDPOINT="https://ik.imagekit.io/noctura"
+VITE_IMAGEKIT_PUBLIC_KEY="public_xxxx="
+VITE_IMAGEKIT_URL_ENDPOINT="https://ik.imagekit.io/noctura"
