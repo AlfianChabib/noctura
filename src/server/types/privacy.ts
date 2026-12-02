@@ -187,6 +187,7 @@ export interface PrivacyRepository {
 	createDsrRequest(input: CreateDsrPersistenceInput): Promise<DsrRequestRecord>;
 	listUserDsrRequests(userId: string): Promise<DsrRequestRecord[]>;
 	listAllDsrRequestsForAdmin(): Promise<AdminDsrQueueRecord[]>;
+	findDsrById?(dsrId: string): Promise<AdminDsrQueueRecord | null>;
 	findEscalationEligibleDsrTickets(
 		escalationCutoff: Date,
 	): Promise<AdminDsrQueueRecord[]>;
@@ -228,6 +229,10 @@ export interface PrivacyService {
 	): Promise<CreateDsrRequestResponse>;
 	exportCustomerDataPortability(
 		userId: string,
+		input: PortabilityExportInput,
+	): Promise<PortabilityExportResponse>;
+	exportAdminDsrData(
+		dsrId: string,
 		input: PortabilityExportInput,
 	): Promise<PortabilityExportResponse>;
 	listAdminDsrQueue(query: AdminDsrQueueQuery): Promise<AdminDsrQueueResponse>;

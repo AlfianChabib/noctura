@@ -12,6 +12,7 @@ import {
 	Headphones,
 	LogOut,
 	Package,
+	ShieldCheck,
 	Store,
 	Users,
 } from "lucide-react";
@@ -127,6 +128,16 @@ function AdminLayout() {
 								<Headphones className="h-3.5 w-3.5" />
 								RMA &amp; Refunds
 							</Link>
+							{(role === "admin" || role === "cs_staff") && (
+								<Link
+									to="/admin/privacy"
+									activeProps={{ className: "text-foreground font-medium" }}
+									className="hover:text-foreground transition-colors flex items-center gap-1.5"
+								>
+									<ShieldCheck className="h-3.5 w-3.5" />
+									Privacy &amp; DSR
+								</Link>
+							)}
 							<Link
 								to="/"
 								className="hover:text-foreground transition-colors flex items-center gap-1.5"
@@ -203,6 +214,16 @@ function AdminLayout() {
 						<Headphones className="h-3.5 w-3.5" />
 						Customer Care &amp; RMA
 					</Link>
+					{(role === "admin" || role === "cs_staff") && (
+						<Link
+							to="/admin/privacy"
+							activeProps={{ className: "text-foreground font-medium" }}
+							className="flex items-center gap-1.5 hover:text-foreground transition-colors whitespace-nowrap"
+						>
+							<ShieldCheck className="h-3.5 w-3.5" />
+							Privacy &amp; DSR (UU PDP)
+						</Link>
+					)}
 					<span className="flex items-center gap-1.5">
 						<Users className="h-3.5 w-3.5" />
 						Staff Directory

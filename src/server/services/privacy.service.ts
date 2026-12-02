@@ -178,6 +178,31 @@ export function createDrizzlePrivacyRepository(
 				.orderBy(asc(dataSubjectRequests.deadlineAt));
 		},
 
+		async findDsrById(dsrId: string): Promise<AdminDsrQueueRecord | null> {
+			const [row] = await database
+				.select({
+					id: dataSubjectRequests.id,
+					userId: dataSubjectRequests.userId,
+					requestType: dataSubjectRequests.requestType,
+					status: dataSubjectRequests.status,
+					deadlineAt: dataSubjectRequests.deadlineAt,
+					handledBy: dataSubjectRequests.handledBy,
+					requestReason: dataSubjectRequests.requestReason,
+					resolutionNotes: dataSubjectRequests.resolutionNotes,
+					escalationAlertSentAt: dataSubjectRequests.escalationAlertSentAt,
+					createdAt: dataSubjectRequests.createdAt,
+					completedAt: dataSubjectRequests.completedAt,
+					userName: users.name,
+					userEmail: users.email,
+				})
+				.from(dataSubjectRequests)
+				.leftJoin(users, eq(dataSubjectRequests.userId, users.id))
+				.where(eq(dataSubjectRequests.id, dsrId))
+				.limit(1);
+
+			return row ?? null;
+		},
+
 		async findEscalationEligibleDsrTickets(
 			escalationCutoff: Date,
 		): Promise<AdminDsrQueueRecord[]> {
@@ -641,6 +666,45 @@ export function createPrivacyService(
 			};
 		},
 
+		async exportAdminDsrData(
+			dsrId: string,
+			input: PortabilityExportInput,
+		): Promise<PortabilityExportResponse> {
+			const ticket = repository.findDsrById
+				? await repository.findDsrById(dsrId)
+				: ((await repository.listAllDsrRequestsForAdmin()).find(
+						(item) => item.id === dsrId,
+					) ?? null);
+
+			if (!ticket) {
+				throw new ApiDomainError(404, {
+					code: "DSR_NOT_FOUND",
+					message: "Tiket permintaan hak subjek data (DSR) tidak ditemukan.",
+				});
+			}
+
+			if (
+				ticket.requestType !== "portability" &&
+				ticket.requestType !== "access"
+			) {
+				throw new ApiDomainError(400, {
+					code: "INVALID_DSR_TYPE",
+					message:
+						"Ekspor salinan data JSON terenkripsi hanya berlaku untuk tiket DSR bertipe 'access' atau 'portability'.",
+				});
+			}
+
+			if (!ticket.userId) {
+				throw new ApiDomainError(409, {
+					code: "DSR_USER_UNLINKED",
+					message:
+						"Subjek data pada tiket DSR ini telah dianonimkan atau tidak lagi terhubung ke akun aktif.",
+				});
+			}
+
+			return this.exportCustomerDataPortability(ticket.userId, input);
+		},
+
 		async listAdminDsrQueue(
 			query: AdminDsrQueueQuery,
 		): Promise<AdminDsrQueueResponse> {
@@ -652,6 +716,8 @@ export function createPrivacyService(
 				warning24hCount: 0,
 				breachedCount: 0,
 				healthyCount: 0,
+				totalAll: allRecords.length,
+				resolvedCount: 0,
 			};
 
 			const enriched: AdminDsrQueueItemDto[] = allRecords.map((row) => {
@@ -661,6 +727,8 @@ export function createPrivacyService(
 					if (dto.slaState === "breached") summary.breachedCount += 1;
 					else if (dto.slaState === "warning_24h") summary.warning24hCount += 1;
 					else summary.healthyCount += 1;
+				} else {
+					summary.resolvedCount = (summary.resolvedCount ?? 0) + 1;
 				}
 				return {
 					...dto,
@@ -668,6 +736,8 @@ export function createPrivacyService(
 					userEmail: row.userEmail,
 				};
 			});
+
+			const normalizedSearch = query.search?.trim().toLowerCase();
 
 			const filtered = enriched.filter((item) => {
 				if (query.status === "active") {
@@ -680,17 +750,53 @@ export function createPrivacyService(
 					return false;
 				}
 
+				if (
+					query.requestType &&
+					query.requestType !== "all" &&
+					item.requestType !== query.requestType
+				) {
+					return false;
+				}
+
+				if (normalizedSearch) {
+					const haystack = [
+						item.id,
+						item.userName ?? "",
+						item.userEmail ?? "",
+						item.userId ?? "",
+						item.requestReason ?? "",
+					]
+						.join(" ")
+						.toLowerCase();
+					if (!haystack.includes(normalizedSearch)) {
+						return false;
+					}
+				}
+
 				return true;
 			});
 
-			// Urgent active tickets (closest deadline first) always surface before resolved history.
+			const sortMode = query.sort ?? "deadline_asc";
+			// Urgent active tickets (closest deadline first) always surface before resolved history in default mode.
 			filtered.sort((a, b) => {
+				if (sortMode === "created_desc") {
+					return (
+						new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+					);
+				}
+				if (sortMode === "created_asc") {
+					return (
+						new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+					);
+				}
+
 				const aResolved = a.slaState === "resolved" ? 1 : 0;
 				const bResolved = b.slaState === "resolved" ? 1 : 0;
 				if (aResolved !== bResolved) return aResolved - bResolved;
-				return (
-					new Date(a.deadlineAt).getTime() - new Date(b.deadlineAt).getTime()
-				);
+
+				const diff =
+					new Date(a.deadlineAt).getTime() - new Date(b.deadlineAt).getTime();
+				return sortMode === "deadline_desc" ? -diff : diff;
 			});
 
 			const total = filtered.length;

@@ -186,6 +186,9 @@ export const adminDsrQueueQueryOptions = (
 	const resolved: AdminDsrQueueQuery = {
 		status: filter.status ?? "active",
 		slaState: filter.slaState ?? "all",
+		requestType: filter.requestType ?? "all",
+		search: filter.search?.trim() || undefined,
+		sort: filter.sort ?? "deadline_asc",
 		page: filter.page ?? 1,
 		limit: filter.limit ?? 20,
 	};
@@ -199,6 +202,11 @@ export const adminDsrQueueQueryOptions = (
 				query: {
 					status: resolved.status,
 					slaState: resolved.slaState,
+					...(resolved.requestType && resolved.requestType !== "all"
+						? { requestType: resolved.requestType }
+						: {}),
+					...(resolved.search ? { search: resolved.search } : {}),
+					...(resolved.sort ? { sort: resolved.sort } : {}),
 					page: String(resolved.page),
 					limit: String(resolved.limit),
 				},
@@ -274,6 +282,30 @@ export function useUpdateAdminDsrStatusMutation() {
 			await queryClient.invalidateQueries({
 				queryKey: privacyKeys.all,
 			});
+		},
+	});
+}
+
+export function useExportAdminDsrMutation() {
+	return useMutation({
+		mutationFn: async ({
+			dsrId,
+			payload = {},
+		}: {
+			dsrId: string;
+			payload?: PortabilityExportInput;
+		}): Promise<PortabilityExportResponse> => {
+			const res = await api.admin.privacy.dsr[":id"].export.$post({
+				param: { id: dsrId },
+				json: payload,
+			});
+			if (!res.ok) {
+				throw await parsePrivacyApiError(
+					res,
+					"Gagal menghasilkan salinan data JSON terenkripsi untuk tiket DSR.",
+				);
+			}
+			return (await res.json()) as PortabilityExportResponse;
 		},
 	});
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, useRouteContext } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import {
 	AlertTriangle,
 	Boxes,
@@ -342,32 +342,45 @@ function AdminDashboardPage() {
 								sesuai PP No. 33 Tahun 2026.
 							</CardDescription>
 						</div>
-						{role === "admin" && (
-							<div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									disabled={maskExpiredOrdersMutation.isPending}
-									onClick={() => void handleRunMaskExpiredSweep()}
-									className="rounded-none text-xs uppercase tracking-wider"
-								>
-									<ShieldAlert className="h-3.5 w-3.5 mr-1.5" />
-									<span>Masking Order Pasca-H+7</span>
-								</Button>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									disabled={escalationMutation.isPending}
-									onClick={() => void handleRunEscalationSweep()}
-									className="rounded-none text-xs uppercase tracking-wider"
-								>
-									<AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
-									<span>Cek Eskalasi H-24j</span>
-								</Button>
-							</div>
-						)}
+						<div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+							<Button
+								asChild
+								variant="outline"
+								size="sm"
+								className="rounded-none text-xs uppercase tracking-wider"
+							>
+								<Link to="/admin/privacy">
+									<ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+									<span>Buka Konsol DSR Lengkap</span>
+								</Link>
+							</Button>
+							{role === "admin" && (
+								<>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={maskExpiredOrdersMutation.isPending}
+										onClick={() => void handleRunMaskExpiredSweep()}
+										className="rounded-none text-xs uppercase tracking-wider"
+									>
+										<ShieldAlert className="h-3.5 w-3.5 mr-1.5" />
+										<span>Masking Order Pasca-H+7</span>
+									</Button>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={escalationMutation.isPending}
+										onClick={() => void handleRunEscalationSweep()}
+										className="rounded-none text-xs uppercase tracking-wider"
+									>
+										<AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
+										<span>Cek Eskalasi H-24j</span>
+									</Button>
+								</>
+							)}
+						</div>
 					</CardHeader>
 					<CardContent className="space-y-4 text-xs">
 						{dsrQueueQuery.isLoading ? (

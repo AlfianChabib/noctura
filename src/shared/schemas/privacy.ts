@@ -227,13 +227,52 @@ export type PortabilityExportInput = z.infer<
 	typeof portabilityExportInputSchema
 >;
 
+export const ADMIN_DSR_STATUS_TABS = [
+	"active",
+	"all",
+	...DSR_STATUSES,
+] as const;
+export type AdminDsrStatusTab = (typeof ADMIN_DSR_STATUS_TABS)[number];
+
+export const ADMIN_DSR_SLA_FILTERS = [
+	"all",
+	"healthy",
+	"warning_24h",
+	"breached",
+] as const;
+export type AdminDsrSlaFilter = (typeof ADMIN_DSR_SLA_FILTERS)[number];
+
+export const ADMIN_DSR_REQUEST_TYPE_FILTERS = [
+	"all",
+	...DSR_REQUEST_TYPES,
+] as const;
+export type AdminDsrRequestTypeFilter =
+	(typeof ADMIN_DSR_REQUEST_TYPE_FILTERS)[number];
+
+export const ADMIN_DSR_SORT_OPTIONS = [
+	"deadline_asc",
+	"deadline_desc",
+	"created_desc",
+	"created_asc",
+] as const;
+export type AdminDsrSortOption = (typeof ADMIN_DSR_SORT_OPTIONS)[number];
+
+export const DEFAULT_ADMIN_DSR_LIMIT = 20;
+export const MAX_ADMIN_DSR_LIMIT = 100;
+
 export const adminDsrQueueQuerySchema = z.object({
-	status: z.enum(["all", "active", ...DSR_STATUSES]).default("active"),
-	slaState: z
-		.enum(["all", "healthy", "warning_24h", "breached"])
-		.default("all"),
+	status: z.enum(ADMIN_DSR_STATUS_TABS).default("active"),
+	slaState: z.enum(ADMIN_DSR_SLA_FILTERS).default("all"),
+	requestType: z.enum(ADMIN_DSR_REQUEST_TYPE_FILTERS).optional(),
+	search: z.string().trim().max(120).optional(),
+	sort: z.enum(ADMIN_DSR_SORT_OPTIONS).optional(),
 	page: z.coerce.number().int().min(1).default(1),
-	limit: z.coerce.number().int().min(1).max(100).default(20),
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(MAX_ADMIN_DSR_LIMIT)
+		.default(DEFAULT_ADMIN_DSR_LIMIT),
 });
 
 export type AdminDsrQueueQuery = z.infer<typeof adminDsrQueueQuerySchema>;
@@ -332,6 +371,8 @@ export interface AdminDsrQueueSummary {
 	warning24hCount: number;
 	breachedCount: number;
 	healthyCount: number;
+	totalAll?: number;
+	resolvedCount?: number;
 }
 
 export interface AdminDsrQueueResponse {
@@ -397,6 +438,23 @@ export const ADMIN_MUTABLE_DSR_STATUSES = [
 	"completed",
 	"rejected",
 ] as const;
+
+export const dsrResolutionFormSchema = z.strictObject({
+	status: z.enum(ADMIN_MUTABLE_DSR_STATUSES, {
+		error:
+			"Status pembaruan DSR harus berupa: verifying, in_progress, completed, atau rejected.",
+	}),
+	resolutionNotes: z
+		.string()
+		.trim()
+		.min(
+			10,
+			"Catatan resolusi wajib diisi minimal 10 karakter sebagai bukti audit Lembaga PDP.",
+		)
+		.max(1000, "Catatan resolusi maksimal 1000 karakter."),
+});
+
+export type DsrResolutionFormInput = z.infer<typeof dsrResolutionFormSchema>;
 
 export const updateAdminDsrStatusInputSchema = z.strictObject({
 	status: z.enum(ADMIN_MUTABLE_DSR_STATUSES, {
