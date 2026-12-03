@@ -107,3 +107,41 @@ test("buildActiveFilterChips and countActiveStorefrontFilters reflect active URL
 	assert.equal(chips.find((c) => c.kind === "genderAudience")?.label, "Women");
 	assert.equal(chips.find((c) => c.kind === "inStock")?.label, "Ready Stock");
 });
+
+test("validateStorefrontProductsSearch & toStorefrontCatalogFilter handle numeric size=42 and non-iterable leaked search params safely", () => {
+	const numericParsed = validateStorefrontProductsSearch({
+		genderAudience: "women",
+		size: 42,
+		search: 101,
+	});
+	assert.deepEqual(numericParsed.size, ["42"]);
+	assert.equal(numericParsed.search, "101");
+
+	const numericFilter = toStorefrontCatalogFilter(numericParsed);
+	assert.equal(numericFilter.genderAudience, "women");
+	assert.deepEqual(numericFilter.size, ["42"]);
+	assert.equal(numericFilter.search, "101");
+
+	// Simulate TanStack Router merging raw parentSearch with validated strictSearch
+	const mergedRaw = {
+		genderAudience: "aliens",
+		size: 42,
+		color: true,
+		search: { nested: true },
+		sort: "bogus",
+		...validateStorefrontProductsSearch({
+			genderAudience: "aliens",
+			size: true,
+			color: true,
+			search: { nested: true },
+			sort: "bogus",
+		}),
+	} as unknown as Parameters<typeof toStorefrontCatalogFilter>[0];
+
+	const safeMergedFilter = toStorefrontCatalogFilter(mergedRaw);
+	assert.equal(safeMergedFilter.genderAudience, undefined);
+	assert.deepEqual(safeMergedFilter.size, undefined);
+	assert.equal(safeMergedFilter.color, undefined);
+	assert.equal(safeMergedFilter.search, undefined);
+	assert.equal(safeMergedFilter.sort, "newest");
+});

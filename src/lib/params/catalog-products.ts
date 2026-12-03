@@ -39,12 +39,18 @@ export type StorefrontProductsSearchState = inferParserType<
 function normalizeStringArray(
 	values: readonly string[] | undefined,
 ): string[] | undefined {
-	if (!values || values.length === 0) {
+	if (!Array.isArray(values) || values.length === 0) {
 		return undefined;
 	}
 	const deduped = new Map<string, string>();
 	for (const raw of values) {
-		const trimmed = raw.trim();
+		if (
+			typeof raw !== "string" &&
+			(typeof raw !== "number" || !Number.isFinite(raw))
+		) {
+			continue;
+		}
+		const trimmed = String(raw).trim();
 		if (!trimmed) continue;
 		const key = trimmed.toLowerCase();
 		if (!deduped.has(key)) {
@@ -60,16 +66,26 @@ function parseFacetArrayParam(raw: unknown): string[] | undefined {
 	}
 	const rawList = Array.isArray(raw) ? raw : [raw];
 	const expanded = rawList.flatMap((entry) => {
-		if (typeof entry !== "string") return [];
-		return entry.split(",");
+		if (typeof entry === "string") {
+			return entry.split(",");
+		}
+		if (typeof entry === "number" && Number.isFinite(entry)) {
+			return [String(entry)];
+		}
+		return [];
 	});
 	return normalizeStringArray(expanded);
 }
 
 function parseOptionalStringParam(raw: unknown): string | undefined {
-	if (typeof raw !== "string") return undefined;
-	const trimmed = raw.trim();
-	return trimmed.length > 0 ? trimmed : undefined;
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		return trimmed.length > 0 ? trimmed : undefined;
+	}
+	if (typeof raw === "number" && Number.isFinite(raw)) {
+		return String(raw);
+	}
+	return undefined;
 }
 
 function parseIntegerParam(raw: unknown): number | undefined {
@@ -155,6 +171,14 @@ export function validateStorefrontProductsSearch(
 	return result;
 }
 
+function normalizeOptionalString(
+	raw: unknown,
+	maxLength: number,
+): string | undefined {
+	const parsed = parseOptionalStringParam(raw);
+	return parsed ? parsed.slice(0, maxLength) : undefined;
+}
+
 /**
  * Converts `nuqs` URL search state into a clean, API-safe `CatalogFilter`.
  * Clamps invalid pagination/price bounds so manually edited URLs never break SSR.
@@ -162,9 +186,17 @@ export function validateStorefrontProductsSearch(
 export function toStorefrontCatalogFilter(
 	params: Partial<StorefrontProductsSearchState>,
 ): CatalogFilter {
-	const rawSearch = params.search?.trim();
-	const rawCategory = params.category?.trim();
-	const rawCollection = params.collection?.trim();
+	const genderAudience =
+		typeof params.genderAudience === "string" &&
+		(GENDER_AUDIENCES as readonly string[]).includes(params.genderAudience)
+			? params.genderAudience
+			: undefined;
+
+	const sort =
+		typeof params.sort === "string" &&
+		(CATALOG_SORT_OPTIONS as readonly string[]).includes(params.sort)
+			? params.sort
+			: "newest";
 
 	const page =
 		typeof params.page === "number" &&
@@ -197,16 +229,16 @@ export function toStorefrontCatalogFilter(
 	}
 
 	return {
-		search: rawSearch ? rawSearch.slice(0, 120) : undefined,
-		category: rawCategory ? rawCategory.slice(0, 120) : undefined,
-		collection: rawCollection ? rawCollection.slice(0, 140) : undefined,
-		genderAudience: params.genderAudience ?? undefined,
+		search: normalizeOptionalString(params.search, 120),
+		category: normalizeOptionalString(params.category, 120),
+		collection: normalizeOptionalString(params.collection, 140),
+		genderAudience,
 		size: normalizeStringArray(params.size),
 		color: normalizeStringArray(params.color),
 		minPrice,
 		maxPrice,
 		inStock: params.inStock === true ? true : undefined,
-		sort: params.sort ?? "newest",
+		sort,
 		page,
 		limit,
 	};
