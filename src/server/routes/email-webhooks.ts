@@ -26,13 +26,20 @@ export interface EmailWebhooksRouteOptions {
 function defaultVerifyWebhook(
 	input: VerifyResendWebhookInput,
 ): WebhookEventPayload {
-	const client = new Resend(env.RESEND_API_KEY?.trim() || "re_verify_only");
+	const apiKey =
+		(typeof process !== "undefined"
+			? process.env.RESEND_API_KEY?.trim()
+			: undefined) || env.RESEND_API_KEY?.trim();
+	const client = new Resend(apiKey || "re_verify_only");
 	return client.webhooks.verify(input);
 }
 
 export function createEmailWebhooksRoute({
 	service = suppressionService,
-	getWebhookSecret = () => env.RESEND_WEBHOOK_SECRET,
+	getWebhookSecret = () =>
+		(typeof process !== "undefined"
+			? process.env.RESEND_WEBHOOK_SECRET
+			: undefined) || env.RESEND_WEBHOOK_SECRET,
 	verifyWebhook = defaultVerifyWebhook,
 	logger = console,
 }: EmailWebhooksRouteOptions = {}) {

@@ -166,10 +166,24 @@ export const NewsletterSection: React.FC<NewsletterSectionProps> = ({
 						</div>
 
 						{/* Legal Disclaimer */}
-						<p className="text-[11px] text-white/50 leading-relaxed font-sans max-w-2xl">
+						<p className="text-[11px] text-white/60 leading-relaxed font-sans max-w-2xl">
 							By signing up, you agree to receive email communication from
 							NOCTURA. You can unsubscribe at any time via the link in our
-							emails. Review our Privacy Policy and Terms & Conditions.
+							emails. Review our{" "}
+							<a
+								href="/privacy-policy"
+								className="text-white/85 underline underline-offset-4 hover:text-white"
+							>
+								Privacy Policy
+							</a>{" "}
+							and{" "}
+							<a
+								href="/terms"
+								className="text-white/85 underline underline-offset-4 hover:text-white"
+							>
+								Terms &amp; Conditions
+							</a>
+							.
 						</p>
 					</form>
 				) : (

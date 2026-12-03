@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { db } from "@/db";
@@ -31,12 +31,14 @@ import {
 } from "@/shared/utils/volumetric-calculator";
 import { createRajaOngkirClient } from "../lib/rajaongkir-client";
 import {
+	buildEstimatedFallbackRates,
 	buildRateIdentity,
 	buildShippingRateCacheKey,
 	createInMemoryDestinationCache,
 	DESTINATION_CACHE_TTL_MS,
 	normalizeDestinationItem,
 	normalizeDomesticCostItem,
+	resolveApiKey,
 	resolveOriginSubdistrictId,
 	SHIPPING_RATE_CACHE_TTL_MS,
 } from "../lib/shipping-helpers";
@@ -61,11 +63,19 @@ export function createShippingService(
 	async function readRateCache(
 		cacheKey: string,
 		referenceTime: Date,
+		options: { allowStale?: boolean } = {},
 	): Promise<{
 		rates: ShippingRateOption[];
 		createdAt: Date;
 		expiresAt: Date;
 	} | null> {
+		const whereClause = options.allowStale
+			? eq(shippingRateCache.cacheKey, cacheKey)
+			: and(
+					eq(shippingRateCache.cacheKey, cacheKey),
+					gt(shippingRateCache.expiresAt, referenceTime),
+				);
+
 		const [cachedRow] = await database
 			.select({
 				ratesPayload: shippingRateCache.ratesPayload,
@@ -73,12 +83,8 @@ export function createShippingService(
 				expiresAt: shippingRateCache.expiresAt,
 			})
 			.from(shippingRateCache)
-			.where(
-				and(
-					eq(shippingRateCache.cacheKey, cacheKey),
-					gt(shippingRateCache.expiresAt, referenceTime),
-				),
-			)
+			.where(whereClause)
+			.orderBy(desc(shippingRateCache.createdAt))
 			.limit(1);
 
 		if (!cachedRow) {
@@ -249,6 +255,7 @@ export function createShippingService(
 			input: ShippingQuoteRequest,
 		): Promise<ShippingQuoteResponse> {
 			const config = getConfig();
+			resolveApiKey(config);
 			const originSubdistrictId = resolveOriginSubdistrictId(config);
 			const parcelItems = await loadVariantParcelItems(input.items);
 
@@ -305,14 +312,104 @@ export function createShippingService(
 				cargo: cargoWeight.volumetricWeightGrams,
 			};
 
-			const regularRates = await fetchDomesticRatesFromUpstream({
-				originSubdistrictId,
-				destinationSubdistrictId: input.destinationSubdistrictId,
-				weightGrams: regularWeight.weightBucket500g,
-				couriers: selectedCouriers,
-				volumetricByDivisor,
-				actualWeightGrams: regularWeight.actualWeightGrams,
-			});
+			let regularRates: ShippingRateOption[] = [];
+			let upstreamFailureReason: string | null = null;
+
+			try {
+				regularRates = await fetchDomesticRatesFromUpstream({
+					originSubdistrictId,
+					destinationSubdistrictId: input.destinationSubdistrictId,
+					weightGrams: regularWeight.weightBucket500g,
+					couriers: selectedCouriers,
+					volumetricByDivisor,
+					actualWeightGrams: regularWeight.actualWeightGrams,
+				});
+			} catch (error) {
+				if (
+					error instanceof HTTPException &&
+					(error.status === 502 || error.status === 504)
+				) {
+					upstreamFailureReason = error.message;
+				} else {
+					throw error;
+				}
+			}
+
+			if (upstreamFailureReason || regularRates.length === 0) {
+				const selectedSet = new Set<string>(selectedCouriers);
+				const staleDirect = await readRateCache(
+					primaryCacheKey,
+					referenceTime,
+					{
+						allowStale: true,
+					},
+				);
+				const staleFullKey =
+					selectedCouriers.length < SUPPORTED_COURIERS.length
+						? buildShippingRateCacheKey(
+								originSubdistrictId,
+								input.destinationSubdistrictId,
+								regularWeight.weightBucket500g,
+								SUPPORTED_COURIERS,
+								undefined,
+								cargoWeight.weightBucket500g,
+							)
+						: null;
+				const staleFull =
+					!staleDirect && staleFullKey
+						? await readRateCache(staleFullKey, referenceTime, {
+								allowStale: true,
+							})
+						: null;
+				const staleMatch = staleDirect ?? staleFull;
+				const staleRates = staleMatch
+					? staleMatch.rates
+							.filter((rate) =>
+								selectedSet.has(rate.courierCode.trim().toLowerCase()),
+							)
+							.map((rate) => ({ ...rate, isFallback: true }))
+							.sort((a, b) => a.costIdr - b.costIdr)
+					: [];
+
+				if (staleMatch && staleRates.length > 0) {
+					return {
+						originSubdistrictId,
+						destinationSubdistrictId: input.destinationSubdistrictId,
+						weightSummary,
+						rates: staleRates,
+						cacheHit: true,
+						cachedAt: staleMatch.createdAt.toISOString(),
+						expiresAt: staleMatch.expiresAt.toISOString(),
+						fallbackUsed: true,
+						fallbackSource: "stale_cache",
+						fallbackReason:
+							upstreamFailureReason ??
+							"RajaOngkir tidak mengembalikan tarif live; menggunakan tarif cache terakhir.",
+					};
+				}
+
+				const estimatedRates = buildEstimatedFallbackRates({
+					couriers: selectedCouriers,
+					weightBucket500g: regularWeight.weightBucket500g,
+					regularVolumetricWeightGrams: regularWeight.volumetricWeightGrams,
+					actualWeightGrams: regularWeight.actualWeightGrams,
+				});
+
+				return {
+					originSubdistrictId,
+					destinationSubdistrictId: input.destinationSubdistrictId,
+					weightSummary,
+					rates: estimatedRates,
+					cacheHit: false,
+					cachedAt: referenceTime.toISOString(),
+					expiresAt: referenceTime.toISOString(),
+					fallbackUsed: true,
+					fallbackSource: "estimated_flat_rate",
+					fallbackReason:
+						upstreamFailureReason ??
+						"Layanan RajaOngkir mengalami latensi tinggi; menampilkan estimasi tarif cadangan.",
+				};
+			}
 
 			const mergedRates = new Map<string, ShippingRateOption>(
 				regularRates.map((rate) => [buildRateIdentity(rate), rate]),
@@ -340,27 +437,36 @@ export function createShippingService(
 				);
 
 				const cachedCargo = await readRateCache(cargoCacheKey, referenceTime);
-				const cargoRates =
-					cachedCargo?.rates ??
-					(await fetchDomesticRatesFromUpstream({
-						originSubdistrictId,
-						destinationSubdistrictId: input.destinationSubdistrictId,
-						weightGrams: cargoWeight.weightBucket500g,
-						couriers: cargoCouriers,
-						volumetricByDivisor,
-						actualWeightGrams: regularWeight.actualWeightGrams,
-					}));
-
-				if (!cachedCargo) {
-					await writeRateCache(
-						cargoCacheKey,
-						cargoRates,
-						referenceTime,
-						new Date(referenceTime.getTime() + SHIPPING_RATE_CACHE_TTL_MS),
-					);
+				let cargoRates = cachedCargo?.rates ?? null;
+				if (!cargoRates) {
+					try {
+						cargoRates = await fetchDomesticRatesFromUpstream({
+							originSubdistrictId,
+							destinationSubdistrictId: input.destinationSubdistrictId,
+							weightGrams: cargoWeight.weightBucket500g,
+							couriers: cargoCouriers,
+							volumetricByDivisor,
+							actualWeightGrams: regularWeight.actualWeightGrams,
+						});
+						await writeRateCache(
+							cargoCacheKey,
+							cargoRates,
+							referenceTime,
+							new Date(referenceTime.getTime() + SHIPPING_RATE_CACHE_TTL_MS),
+						);
+					} catch (error) {
+						if (
+							!(
+								error instanceof HTTPException &&
+								(error.status === 502 || error.status === 504)
+							)
+						) {
+							throw error;
+						}
+					}
 				}
 
-				for (const rate of cargoRates) {
+				for (const rate of cargoRates ?? []) {
 					if (isCargoService(rate.courierCode, rate.service)) {
 						mergedRates.set(buildRateIdentity(rate), rate);
 					}

@@ -259,7 +259,7 @@ export function StorefrontShell({
 
 			<main className="flex-1">{children}</main>
 
-			<footer className="cv-auto-section border-t border-border bg-background text-foreground">
+			<footer className="border-t border-border bg-background text-foreground">
 				<div className="mx-auto max-w-360 px-4 py-14 sm:px-8 lg:px-12">
 					<div className="grid grid-cols-2 gap-10 md:grid-cols-4">
 						<div className="col-span-2 md:col-span-1 space-y-3">
@@ -297,12 +297,27 @@ export function StorefrontShell({
 
 						<div className="space-y-3">
 							<h2 className="text-[11px] font-medium tracking-widest uppercase text-muted-foreground">
-								Client Care
+								Client Care &amp; Legal
 							</h2>
 							<ul className="space-y-2 text-xs text-muted-foreground">
 								<li>Domestic courier shipping across Indonesia</li>
-								<li>7-day size exchange &amp; returns</li>
-								<li>Jakarta Atelier · Senopati</li>
+								<li>7-day size exchange &amp; returns (H+7)</li>
+								<li>
+									<Link
+										to="/privacy-policy"
+										className="text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
+									>
+										Kebijakan Privasi (UU PDP)
+									</Link>
+								</li>
+								<li>
+									<Link
+										to="/terms"
+										className="text-foreground/80 hover:text-foreground hover:underline underline-offset-4"
+									>
+										Syarat &amp; Ketentuan
+									</Link>
+								</li>
 							</ul>
 						</div>
 
@@ -333,6 +348,14 @@ export function StorefrontShell({
 										className="hover:text-foreground hover:underline underline-offset-4"
 									>
 										My Account
+									</Link>
+								</li>
+								<li>
+									<Link
+										to="/privacy"
+										className="hover:text-foreground hover:underline underline-offset-4"
+									>
+										Privacy Center
 									</Link>
 								</li>
 							</ul>

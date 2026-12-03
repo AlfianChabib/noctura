@@ -8,7 +8,6 @@ import {
 	CardContent,
 	CardDescription,
 	CardHeader,
-	CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { sanitizeRedirectPath } from "@/shared/utils/redirect";
@@ -19,6 +18,12 @@ interface LoginSearchParams {
 }
 
 export const Route = createFileRoute("/auth/login")({
+	head: () => ({
+		meta: [
+			{ title: "Sign In & Register | NOCTURA" },
+			{ name: "robots", content: "noindex, nofollow" },
+		],
+	}),
 	validateSearch: (search: Record<string, unknown>): LoginSearchParams => {
 		return {
 			redirect: sanitizeRedirectPath(search.redirect),
@@ -94,9 +99,9 @@ function LoginPage() {
 							</button>
 						</div>
 						<div className="space-y-1">
-							<CardTitle className="text-lg font-semibold tracking-wide uppercase font-sans">
+							<h1 className="text-lg font-semibold tracking-wide uppercase font-sans leading-snug text-foreground">
 								{activeMode === "signin" ? "Sign In" : "Create Client Account"}
-							</CardTitle>
+							</h1>
 							<CardDescription className="text-xs">
 								{activeMode === "signin"
 									? "Enter your credentials to access your account or staff operations."

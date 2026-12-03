@@ -155,6 +155,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 			</div>
 		);
 
+	const hasRenderableMedia = !imgFailed && Boolean(activeImage);
+	const mediaAccessibleLabel = hasRenderableMedia
+		? `View details for ${product.title}`
+		: undefined;
+
 	const mediaLinkClassName =
 		"block h-full w-full text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 	const titleLinkClassName =
@@ -177,7 +182,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 				{productHref ? (
 					<a
 						href={productHref}
-						aria-label={`View details for ${product.title}`}
+						aria-label={mediaAccessibleLabel}
 						className={mediaLinkClassName}
 					>
 						{mediaContent}
@@ -186,7 +191,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 					<button
 						type="button"
 						onClick={() => onOpenDetail?.(product, selectedColor)}
-						aria-label={`View details for ${product.title}`}
+						aria-label={mediaAccessibleLabel}
 						className={mediaLinkClassName}
 					>
 						{mediaContent}
@@ -412,7 +417,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 									(productHref ? (
 										<a
 											href={productHref}
-											aria-label={`View all ${product.colors.length} color variants`}
+											aria-label={`+${product.colors.length - 4} more color variants (${product.colors.length} total)`}
 											className="flex h-5 min-w-5 px-1 items-center justify-center rounded-none border border-border text-[10px] font-mono text-muted-foreground hover:text-foreground hover:border-foreground transition-colors shrink-0"
 										>
 											+{product.colors.length - 4}
@@ -421,7 +426,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 										<button
 											type="button"
 											onClick={() => onOpenDetail?.(product, selectedColor)}
-											aria-label={`View all ${product.colors.length} color variants`}
+											aria-label={`+${product.colors.length - 4} more color variants (${product.colors.length} total)`}
 											className="flex h-5 min-w-5 px-1 items-center justify-center rounded-none border border-border text-[10px] font-mono text-muted-foreground hover:text-foreground hover:border-foreground transition-colors shrink-0"
 										>
 											+{product.colors.length - 4}

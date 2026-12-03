@@ -118,6 +118,7 @@ export const shippingRateOptionSchema = z.object({
 	divisorUsed: z.number().int().positive(),
 	volumetricWeightGrams: z.number().int().positive(),
 	chargeableWeightGrams: z.number().int().positive(),
+	isFallback: z.boolean().optional(),
 });
 
 export type ShippingRateOption = z.infer<typeof shippingRateOptionSchema>;
@@ -145,4 +146,7 @@ export interface ShippingQuoteResponse {
 	cacheHit: boolean;
 	cachedAt: string;
 	expiresAt: string;
+	fallbackUsed?: boolean;
+	fallbackSource?: "stale_cache" | "estimated_flat_rate";
+	fallbackReason?: string;
 }

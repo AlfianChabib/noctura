@@ -21,6 +21,21 @@ import { emailOrchestrator } from "@/server/services/email/email-orchestrator";
 import { privacyService } from "@/server/services/privacy.service";
 import { ac, roles } from "./auth-access";
 
+export function resolveUseSecureCookies(
+	nodeEnv = process.env.NODE_ENV,
+	betterAuthUrl = process.env.BETTER_AUTH_URL,
+): boolean {
+	return (
+		nodeEnv === "production" ||
+		Boolean(betterAuthUrl?.trim().toLowerCase().startsWith("https://"))
+	);
+}
+
+export const AUTH_DEFAULT_COOKIE_ATTRIBUTES = {
+	httpOnly: true,
+	sameSite: "lax" as const,
+};
+
 export const auth = betterAuth({
 	baseURL:
 		process.env.BETTER_AUTH_URL ||
@@ -34,6 +49,8 @@ export const auth = betterAuth({
 		schema,
 	}),
 	advanced: {
+		useSecureCookies: resolveUseSecureCookies(),
+		defaultCookieAttributes: AUTH_DEFAULT_COOKIE_ATTRIBUTES,
 		database: {
 			generateId: "uuid",
 			// @better-auth/drizzle-adapter passes SQL chunks to db.query.*.findFirst,
@@ -57,7 +74,8 @@ export const auth = betterAuth({
 		enabled: true,
 		requireEmailVerification: true,
 		sendResetPassword: async ({ user, url }) => {
-			if (!process.env.RESEND_API_KEY) {
+			const resendApiKey = process.env.RESEND_API_KEY?.trim();
+			if (!resendApiKey) {
 				if (process.env.NODE_ENV === "development") {
 					console.info(
 						`[Better Auth] Reset password delivery skipped in development (userId=${user.id}, url=${redactUrlToken(url)})`,
@@ -69,7 +87,8 @@ export const auth = betterAuth({
 				}
 				return;
 			}
-			void emailOrchestrator.onPasswordResetRequested({
+			// Await completion so Cloudflare Workers (`workerd`) does not cancel the fetch when the response finishes.
+			await emailOrchestrator.onPasswordResetRequested({
 				userId: user.id,
 				email: user.email,
 				name: user.name || "Pelanggan Noctura",
@@ -78,8 +97,9 @@ export const auth = betterAuth({
 		},
 	},
 	emailVerification: {
-		sendVerificationEmail: async ({ user, url }) => {
-			if (!process.env.RESEND_API_KEY) {
+		sendVerificationEmail: async ({ user, url, token }) => {
+			const resendApiKey = process.env.RESEND_API_KEY?.trim();
+			if (!resendApiKey) {
 				if (process.env.NODE_ENV === "development") {
 					console.info(
 						`[Better Auth] Verification email delivery skipped in development (userId=${user.id}, url=${redactUrlToken(url)})`,
@@ -91,11 +111,13 @@ export const auth = betterAuth({
 				}
 				return;
 			}
-			void emailOrchestrator.onUserRegistered({
+			// Await completion so Cloudflare Workers (`workerd`) does not cancel the fetch when the response finishes.
+			await emailOrchestrator.onUserRegistered({
 				userId: user.id,
 				email: user.email,
 				name: user.name || "Pelanggan Noctura",
 				verificationUrl: url,
+				idempotencySuffix: token ? token.slice(-16) : undefined,
 			});
 		},
 		sendOnSignUp: true,
@@ -309,7 +331,10 @@ export const auth = betterAuth({
 			const returned = ctx.context.returned as
 				| { user?: { id?: string } }
 				| undefined;
-			const createdUserId = returned?.user?.id;
+			if (!returned || returned instanceof Error) {
+				return;
+			}
+			const createdUserId = returned.user?.id;
 			const rawConsents = ctx.headers?.get(REGISTRATION_CONSENTS_HEADER);
 			if (!createdUserId || !rawConsents) {
 				return;
@@ -318,9 +343,21 @@ export const auth = betterAuth({
 			if (!parsed.ok) {
 				return;
 			}
+
+			// Better Auth returns a synthetic random user ID for duplicate-email sign-ups
+			// when `requireEmailVerification: true` to prevent email enumeration.
+			const [persistedUser] = await db
+				.select({ id: users.id })
+				.from(users)
+				.where(eq(users.id, createdUserId))
+				.limit(1);
+			if (!persistedUser) {
+				return;
+			}
+
 			const auditMeta = extractRequestAuditMetadata(ctx.headers);
 			await privacyService.recordConsents(
-				createdUserId,
+				persistedUser.id,
 				{
 					source: "registration",
 					consents: parsed.choices,

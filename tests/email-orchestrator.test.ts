@@ -178,3 +178,28 @@ test("emailOrchestrator delegates background promise to executionCtx.waitUntil a
 	assert.ok(firstPromise);
 	await assert.doesNotReject(() => firstPromise);
 });
+
+test("emailOrchestrator appends optional idempotencySuffix for verification resends", async () => {
+	const keys: string[] = [];
+	const orchestrator = createEmailOrchestrator({
+		sendEmail: async (options) => {
+			keys.push(options.idempotencyKey);
+			return {
+				success: true,
+				emailId: "email_suffix",
+				idempotencyKey: options.idempotencyKey,
+			};
+		},
+		logger: silentLogger,
+	});
+
+	await orchestrator.onUserRegistered({
+		userId: "user-abc",
+		email: "nadia@example.id",
+		name: "Nadia",
+		verificationUrl: "https://noctura.yannn.fun/verify?token=t1",
+		idempotencySuffix: "tokensig12345678",
+	});
+
+	assert.deepEqual(keys, ["email-verification/user-abc-tokensig12345678"]);
+});

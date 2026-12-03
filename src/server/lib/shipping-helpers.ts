@@ -12,6 +12,7 @@ import {
 } from "@/shared/schemas/shipping";
 import {
 	CARGO_VOLUMETRIC_DIVISOR,
+	DEFAULT_REGULAR_DIVISOR,
 	resolveVolumetricDivisor,
 } from "@/shared/utils/volumetric-calculator";
 
@@ -237,4 +238,87 @@ export function buildRateIdentity(
 	rate: Pick<ShippingRateOption, "courierCode" | "service">,
 ): string {
 	return `${rate.courierCode.toLowerCase()}:${rate.service.toUpperCase()}`;
+}
+
+interface FallbackCourierPreset {
+	courierName: string;
+	service: string;
+	description: string;
+	ratePerKgIdr: number;
+	etd: string;
+}
+
+const FALLBACK_COURIER_PRESETS: Record<string, FallbackCourierPreset> = {
+	sicepat: {
+		courierName: "SiCepat Ekspres",
+		service: "REG",
+		description: "Layanan Reguler (Tarif Cadangan)",
+		ratePerKgIdr: 20_000,
+		etd: "2-4 hari (estimasi cadangan)",
+	},
+	jne: {
+		courierName: "JNE Express",
+		service: "REG",
+		description: "Layanan Reguler (Tarif Cadangan)",
+		ratePerKgIdr: 22_000,
+		etd: "3-5 hari (estimasi cadangan)",
+	},
+	jnt: {
+		courierName: "J&T Express",
+		service: "EZ",
+		description: "Layanan Reguler (Tarif Cadangan)",
+		ratePerKgIdr: 21_000,
+		etd: "3-5 hari (estimasi cadangan)",
+	},
+	lion: {
+		courierName: "Lion Parcel",
+		service: "REGPACK",
+		description: "Layanan Reguler (Tarif Cadangan)",
+		ratePerKgIdr: 19_500,
+		etd: "3-6 hari (estimasi cadangan)",
+	},
+	pos: {
+		courierName: "POS Indonesia",
+		service: "Paket Kilat Khusus",
+		description: "Layanan Kilat Nasional (Tarif Cadangan)",
+		ratePerKgIdr: 19_000,
+		etd: "3-6 hari (estimasi cadangan)",
+	},
+};
+
+/**
+ * Generates deterministic backup courier rates when RajaOngkir V2 is unavailable or timed out.
+ */
+export function buildEstimatedFallbackRates(params: {
+	couriers: readonly string[];
+	weightBucket500g: number;
+	regularVolumetricWeightGrams: number;
+	actualWeightGrams: number;
+}): ShippingRateOption[] {
+	const chargeableWeightGrams = Math.max(
+		1,
+		params.actualWeightGrams,
+		params.regularVolumetricWeightGrams,
+	);
+	const chargeableKg = Math.max(1, Math.ceil(params.weightBucket500g / 1000));
+
+	return Array.from(new Set(params.couriers.map((c) => c.trim().toLowerCase())))
+		.map((courierCode): ShippingRateOption | null => {
+			const preset = FALLBACK_COURIER_PRESETS[courierCode];
+			if (!preset) return null;
+			return {
+				courierCode,
+				courierName: preset.courierName,
+				service: preset.service,
+				description: preset.description,
+				costIdr: preset.ratePerKgIdr * chargeableKg,
+				etd: preset.etd,
+				divisorUsed: DEFAULT_REGULAR_DIVISOR,
+				volumetricWeightGrams: params.regularVolumetricWeightGrams,
+				chargeableWeightGrams,
+				isFallback: true,
+			};
+		})
+		.filter((item): item is ShippingRateOption => item !== null)
+		.sort((a, b) => a.costIdr - b.costIdr);
 }

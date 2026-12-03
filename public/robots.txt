@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
 Allow: /products
+Allow: /privacy-policy
+Allow: /terms
 Disallow: /api/
 Disallow: /admin/
 Disallow: /auth/

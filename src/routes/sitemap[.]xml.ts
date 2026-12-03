@@ -12,6 +12,8 @@ export const Route = createFileRoute("/sitemap.xml")({
 				const staticRoutes = [
 					{ path: "/", priority: "1.0", changefreq: "daily" },
 					{ path: "/products", priority: "0.9", changefreq: "daily" },
+					{ path: "/privacy-policy", priority: "0.4", changefreq: "monthly" },
+					{ path: "/terms", priority: "0.4", changefreq: "monthly" },
 					{ path: "/test", priority: "0.8", changefreq: "weekly" },
 					{ path: "/auth/login", priority: "0.5", changefreq: "monthly" },
 				];

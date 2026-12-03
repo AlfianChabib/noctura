@@ -180,9 +180,12 @@ function AuthenticatedLayout() {
 						<Link to="/privacy" className="hover:underline">
 							Privacy &amp; Data Rights
 						</Link>
-						<a href="#terms" className="hover:underline">
-							Terms & Conditions
-						</a>
+						<Link to="/privacy-policy" className="hover:underline">
+							Privacy Policy
+						</Link>
+						<Link to="/terms" className="hover:underline">
+							Terms &amp; Conditions
+						</Link>
 					</div>
 				</div>
 			</footer>

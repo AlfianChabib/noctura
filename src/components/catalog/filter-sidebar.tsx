@@ -143,6 +143,7 @@ export function CatalogFilterPanel({
 				</div>
 				<Switch
 					id="plp-ready-stock-switch"
+					name="inStock"
 					checked={params.inStock}
 					onCheckedChange={(checked) =>
 						onUpdateParams({ inStock: checked, page: 1 })
@@ -385,6 +386,7 @@ export function CatalogFilterPanel({
 										<div className="flex items-center gap-2 min-w-0">
 											<Checkbox
 												id={inputId}
+												name={inputId}
 												checked={isChecked}
 												onCheckedChange={() =>
 													onUpdateParams({

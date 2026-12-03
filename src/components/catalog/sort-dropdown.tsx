@@ -34,6 +34,7 @@ export function SortDropdown({
 				Sort
 			</span>
 			<Select
+				name="sort"
 				value={value}
 				onValueChange={(next) => onChange(next as CatalogSortOption)}
 			>

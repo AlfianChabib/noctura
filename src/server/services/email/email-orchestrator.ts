@@ -39,6 +39,7 @@ export interface UserRegisteredEmailEvent {
 	name: string;
 	verificationUrl: string;
 	expiresInMinutes?: number;
+	idempotencySuffix?: string;
 }
 
 export interface PasswordResetEmailEvent {
@@ -139,7 +140,13 @@ export interface EmailOrchestratorDeps {
 }
 
 function defaultGetAppBaseUrl(): string {
+	const processServerUrl =
+		typeof process !== "undefined" ? process.env.SERVER_URL : undefined;
+	const processAuthUrl =
+		typeof process !== "undefined" ? process.env.BETTER_AUTH_URL : undefined;
 	return (
+		processServerUrl ||
+		processAuthUrl ||
 		env.SERVER_URL ||
 		env.BETTER_AUTH_URL ||
 		"https://noctura.yannn.fun"
@@ -297,12 +304,15 @@ export function createEmailOrchestrator(deps: EmailOrchestratorDeps = {}) {
 				"onUserRegistered",
 				async () => {
 					const appBaseUrl = getAppBaseUrl();
+					const entityId = event.idempotencySuffix
+						? `${event.userId}-${event.idempotencySuffix}`
+						: event.userId;
 					await renderAndSend({
 						to: event.email,
 						subject: "Verifikasi Alamat Email Akun Anda — Noctura",
 						idempotencyKey: buildEmailIdempotencyKey(
 							"email-verification",
-							event.userId,
+							entityId,
 						),
 						element: VerificationEmail({
 							recipientName: event.name,

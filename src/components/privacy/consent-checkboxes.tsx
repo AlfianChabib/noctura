@@ -48,6 +48,8 @@ interface ConsentItemMeta {
 	title: string;
 	description: string;
 	requiredInFlow: boolean;
+	documentHref?: "/privacy-policy" | "/terms";
+	documentLabel?: string;
 }
 
 const CONSENT_ITEMS: readonly ConsentItemMeta[] = [
@@ -57,6 +59,8 @@ const CONSENT_ITEMS: readonly ConsentItemMeta[] = [
 		description:
 			"Saya menyetujui pengumpulan dan pemrosesan data pribadi untuk pemenuhan pesanan, pengiriman, dan layanan pelanggan sesuai kebijakan yang berlaku.",
 		requiredInFlow: true,
+		documentHref: "/privacy-policy",
+		documentLabel: "Baca Kebijakan Privasi",
 	},
 	{
 		type: "terms",
@@ -64,6 +68,8 @@ const CONSENT_ITEMS: readonly ConsentItemMeta[] = [
 		description:
 			"Saya telah membaca dan menyetujui Syarat & Ketentuan transaksi, retur H+7, serta retensi dokumen pembukuan 10 tahun sesuai UU KUP.",
 		requiredInFlow: true,
+		documentHref: "/terms",
+		documentLabel: "Baca Syarat & Ketentuan",
 	},
 	{
 		type: "marketing_email",
@@ -177,6 +183,20 @@ export function ConsentCheckboxes({
 									</label>
 									<p className="text-[11px] leading-relaxed text-muted-foreground">
 										{item.description}
+										{item.documentHref && item.documentLabel && (
+											<>
+												{" "}
+												<a
+													href={item.documentHref}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="font-medium text-foreground underline underline-offset-4 hover:opacity-80"
+												>
+													{item.documentLabel} ({policyVersion})
+												</a>
+												.
+											</>
+										)}
 									</p>
 								</div>
 							</div>

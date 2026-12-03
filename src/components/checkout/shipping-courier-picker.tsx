@@ -257,6 +257,27 @@ export const ShippingCourierPicker = withCheckoutForm({
 					</div>
 				) : (
 					<div className="space-y-4">
+						{quoteData?.fallbackUsed && (
+							<div
+								role="status"
+								data-testid="shipping-fallback-banner"
+								className="flex items-start gap-2.5 border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+							>
+								<AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+								<div className="space-y-0.5">
+									<p className="font-medium">
+										Mode Tarif Cadangan Aktif (Layanan RajaOngkir Latensi
+										Tinggi)
+									</p>
+									<p className="text-[11px] opacity-90">
+										{quoteData.fallbackSource === "stale_cache"
+											? "Menampilkan tarif resmi RajaOngkir terakhir dari cache agar proses checkout tetap berjalan lancar."
+											: "Menampilkan estimasi tarif kurir standar berdasarkan berat tertagih paket Anda agar checkout tetap dapat dilanjutkan."}
+									</p>
+								</div>
+							</div>
+						)}
+
 						{weightSummary && (
 							<div className="grid gap-2 sm:grid-cols-3 border border-border bg-secondary/30 px-3.5 py-3 text-xs">
 								<div className="flex items-center gap-2">
@@ -389,6 +410,15 @@ export const ShippingCourierPicker = withCheckoutForm({
 																				>
 																					{rate.service}
 																				</Badge>
+																				{rate.isFallback && (
+																					<Badge
+																						variant="warning"
+																						size="sm"
+																						className="font-mono text-[9px] uppercase"
+																					>
+																						Cadangan
+																					</Badge>
+																				)}
 																			</div>
 																			<p className="text-[11px] text-muted-foreground line-clamp-1">
 																				{rate.description || "Layanan reguler"}
