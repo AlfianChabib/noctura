@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { AnimatePresence } from "framer-motion";
 import { Heart, Lock } from "lucide-react";
 import { SignInForm } from "@/components/auth/sign-in-form";
@@ -20,6 +20,7 @@ export function AuthPromptModal() {
 
 	const queryClient = useQueryClient();
 	const router = useRouter();
+	const location = useLocation();
 
 	const handleSignInSuccess = async () => {
 		authModalActions.close();
@@ -31,11 +32,7 @@ export function AuthPromptModal() {
 		);
 	};
 
-	const fallbackRedirect =
-		redirectPath ||
-		(typeof window !== "undefined"
-			? window.location.pathname + window.location.search
-			: "/");
+	const fallbackRedirect = redirectPath || location.href || "/";
 
 	return (
 		<Dialog open={open} onOpenChange={authModalActions.setOpen}>

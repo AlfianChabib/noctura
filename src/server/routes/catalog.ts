@@ -11,6 +11,7 @@ import {
 	skuAvailabilityQuerySchema,
 } from "@/shared/schemas/catalog";
 import { type AuthEnv, requireRole } from "../middleware/auth";
+import { createCatalogSearchRateLimitMiddleware } from "../middleware/rate-limit";
 import { zodValidator } from "../middleware/validate";
 import {
 	type CatalogService,
@@ -32,18 +33,25 @@ const productIdParamSchema = z.object({
 export interface CatalogRouteOptions {
 	service?: CatalogService;
 	merchandiserMiddleware?: MiddlewareHandler<AuthEnv>;
+	productsRateLimitMiddleware?: MiddlewareHandler;
 }
 
 export function createCatalogRoute({
 	service = catalogService,
 	merchandiserMiddleware = requireRole(["merchandiser"]),
+	productsRateLimitMiddleware = createCatalogSearchRateLimitMiddleware(),
 }: CatalogRouteOptions = {}) {
 	return new Hono<AuthEnv>()
-		.get("/products", zodValidator("query", catalogFilterSchema), async (c) => {
-			const filter = c.req.valid("query");
-			const result = await service.listProducts(filter);
-			return c.json(result, 200);
-		})
+		.get(
+			"/products",
+			productsRateLimitMiddleware,
+			zodValidator("query", catalogFilterSchema),
+			async (c) => {
+				const filter = c.req.valid("query");
+				const result = await service.listProducts(filter);
+				return c.json(result, 200);
+			},
+		)
 		.get("/products/facets", async (c) => {
 			const facets = await service.getCatalogFacets();
 			return c.json(facets, 200);

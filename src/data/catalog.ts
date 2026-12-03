@@ -50,12 +50,19 @@ export interface NavCategoryConfig {
 }
 
 export const HERO_MEDIA = {
-	image: "/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+	image: "/images/hero-campaign-1600.webp",
+	mobileImage: "/images/hero-campaign-800.webp",
+	srcSet:
+		"/images/hero-campaign-800.webp 800w, /images/hero-campaign-1600.webp 1600w",
+	width: 1376,
+	height: 768,
 	alt: "Two models in oversized black boiled-wool tailored coats standing in a serene concrete gallery",
 };
 
 export const ATELIER_MEDIA = {
-	image: "/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+	image: "/images/atelier-tailoring.webp",
+	width: 900,
+	height: 672,
 	alt: "Folded black boiled wool, crisp white cotton poplin, and natural horn buttons on a pale concrete worktable",
 };
 
@@ -69,44 +76,44 @@ export const CATALOG_PRODUCTS: Product[] = [
 		category: "Outerwear",
 		tags: ["Women", "Outerwear"],
 		editorialLabel: "New Arrival",
-		image: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+		image: "/images/product-wool-coat.webp",
 		imageAlt:
 			"Structured double-breasted matte black virgin wool overcoat on studio gray backdrop",
 		images: [
-			"/src/assets/images/product_wool_coat_1795436579762.jpg",
-			"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
-			"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+			"/images/product-wool-coat.webp",
+			"/images/atelier-tailoring.webp",
+			"/images/hero-campaign-1600.webp",
 		],
 		colors: [
 			{
 				id: "obsidian",
 				name: "Black",
 				hex: "#121212",
-				image: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+				image: "/images/product-wool-coat.webp",
 				images: [
-					"/src/assets/images/product_wool_coat_1795436579762.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-wool-coat.webp",
+					"/images/atelier-tailoring.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 			{
 				id: "charcoal",
 				name: "Dark Charcoal",
 				hex: "#383838",
-				image: "/src/assets/images/product_trench_coat_1795436600948.jpg",
+				image: "/images/product-trench-coat.webp",
 				images: [
-					"/src/assets/images/product_trench_coat_1795436600948.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-trench-coat.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 			{
 				id: "stone",
 				name: "Warm Stone",
 				hex: "#C7C3BC",
-				image: "/src/assets/images/product_cashmere_knit_1795436600585.jpg",
+				image: "/images/product-cashmere-knit.webp",
 				images: [
-					"/src/assets/images/product_cashmere_knit_1795436600585.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-cashmere-knit.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 		],
@@ -127,43 +134,43 @@ export const CATALOG_PRODUCTS: Product[] = [
 		category: "Knitwear",
 		tags: ["Women", "Knitwear"],
 		editorialLabel: "Atelier Edit",
-		image: "/src/assets/images/product_cashmere_knit_1795436600585.jpg",
+		image: "/images/product-cashmere-knit.webp",
 		imageAlt:
 			"Relaxed pale stone-gray heavy ribbed cashmere crewneck sweater styled with black trousers",
 		images: [
-			"/src/assets/images/product_cashmere_knit_1795436600585.jpg",
-			"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
-			"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+			"/images/product-cashmere-knit.webp",
+			"/images/atelier-tailoring.webp",
+			"/images/hero-campaign-1600.webp",
 		],
 		colors: [
 			{
 				id: "chalk-stone",
 				name: "Pale Stone",
 				hex: "#D4D2CC",
-				image: "/src/assets/images/product_cashmere_knit_1795436600585.jpg",
+				image: "/images/product-cashmere-knit.webp",
 				images: [
-					"/src/assets/images/product_cashmere_knit_1795436600585.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-cashmere-knit.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 			{
 				id: "black",
 				name: "Black",
 				hex: "#141414",
-				image: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+				image: "/images/product-wool-coat.webp",
 				images: [
-					"/src/assets/images/product_wool_coat_1795436579762.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-wool-coat.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 			{
 				id: "ash",
 				name: "Ash Melange",
 				hex: "#8A8A88",
-				image: "/src/assets/images/product_tailored_trousers_1795436581972.jpg",
+				image: "/images/product-tailored-trousers.webp",
 				images: [
-					"/src/assets/images/product_tailored_trousers_1795436581972.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-tailored-trousers.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 		],
@@ -182,33 +189,33 @@ export const CATALOG_PRODUCTS: Product[] = [
 		price: 115,
 		category: "Women",
 		tags: ["Women"],
-		image: "/src/assets/images/product_poplin_shirt_1795436579408.jpg",
+		image: "/images/product-poplin-shirt.webp",
 		imageAlt:
 			"Oversized crisp pure white organic cotton poplin shirt with wide sculptural cuffs",
 		images: [
-			"/src/assets/images/product_poplin_shirt_1795436579408.jpg",
-			"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
-			"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+			"/images/product-poplin-shirt.webp",
+			"/images/hero-campaign-1600.webp",
+			"/images/atelier-tailoring.webp",
 		],
 		colors: [
 			{
 				id: "optic-white",
 				name: "Optic White",
 				hex: "#FAFAFA",
-				image: "/src/assets/images/product_poplin_shirt_1795436579408.jpg",
+				image: "/images/product-poplin-shirt.webp",
 				images: [
-					"/src/assets/images/product_poplin_shirt_1795436579408.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-poplin-shirt.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 			{
 				id: "ink",
 				name: "Black",
 				hex: "#111111",
-				image: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+				image: "/images/product-wool-coat.webp",
 				images: [
-					"/src/assets/images/product_wool_coat_1795436579762.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-wool-coat.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 		],
@@ -228,32 +235,32 @@ export const CATALOG_PRODUCTS: Product[] = [
 		price: 175,
 		category: "Men",
 		tags: ["Women", "Men"],
-		image: "/src/assets/images/product_tailored_trousers_1795436581972.jpg",
+		image: "/images/product-tailored-trousers.webp",
 		imageAlt:
 			"Wide-leg deep pleated charcoal wool tailored trousers paired with black merino mock-neck",
 		images: [
-			"/src/assets/images/product_tailored_trousers_1795436581972.jpg",
-			"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+			"/images/product-tailored-trousers.webp",
+			"/images/atelier-tailoring.webp",
 		],
 		colors: [
 			{
 				id: "graphite",
 				name: "Charcoal Melange",
 				hex: "#3D3F42",
-				image: "/src/assets/images/product_tailored_trousers_1795436581972.jpg",
+				image: "/images/product-tailored-trousers.webp",
 				images: [
-					"/src/assets/images/product_tailored_trousers_1795436581972.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-tailored-trousers.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 			{
 				id: "black",
 				name: "Black",
 				hex: "#141414",
-				image: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+				image: "/images/product-wool-coat.webp",
 				images: [
-					"/src/assets/images/product_wool_coat_1795436579762.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-wool-coat.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 		],
@@ -274,32 +281,32 @@ export const CATALOG_PRODUCTS: Product[] = [
 		category: "Accessories",
 		tags: ["Accessories", "Women", "Men"],
 		editorialLabel: "Limited Run",
-		image: "/src/assets/images/product_leather_tote_1795436590397.jpg",
+		image: "/images/product-leather-tote.webp",
 		imageAlt:
 			"Sculptural matte black folded smooth calfskin architectural tote bag on travertine stone plinth",
 		images: [
-			"/src/assets/images/product_leather_tote_1795436590397.jpg",
-			"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+			"/images/product-leather-tote.webp",
+			"/images/atelier-tailoring.webp",
 		],
 		colors: [
 			{
 				id: "matte-black",
 				name: "Matte Black",
 				hex: "#121212",
-				image: "/src/assets/images/product_leather_tote_1795436590397.jpg",
+				image: "/images/product-leather-tote.webp",
 				images: [
-					"/src/assets/images/product_leather_tote_1795436590397.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-leather-tote.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 			{
 				id: "espresso",
 				name: "Deep Slate",
 				hex: "#2D2E30",
-				image: "/src/assets/images/product_trench_coat_1795436600948.jpg",
+				image: "/images/product-trench-coat.webp",
 				images: [
-					"/src/assets/images/product_trench_coat_1795436600948.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-trench-coat.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 		],
@@ -320,43 +327,43 @@ export const CATALOG_PRODUCTS: Product[] = [
 		category: "Outerwear",
 		tags: ["Men", "Outerwear"],
 		editorialLabel: "New Arrival",
-		image: "/src/assets/images/product_trench_coat_1795436600948.jpg",
+		image: "/images/product-trench-coat.webp",
 		imageAlt:
 			"Longline dark slate-charcoal cotton gabardine trench coat with clean concealed placket",
 		images: [
-			"/src/assets/images/product_trench_coat_1795436600948.jpg",
-			"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
-			"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+			"/images/product-trench-coat.webp",
+			"/images/atelier-tailoring.webp",
+			"/images/hero-campaign-1600.webp",
 		],
 		colors: [
 			{
 				id: "slate",
 				name: "Dark Slate",
 				hex: "#393E41",
-				image: "/src/assets/images/product_trench_coat_1795436600948.jpg",
+				image: "/images/product-trench-coat.webp",
 				images: [
-					"/src/assets/images/product_trench_coat_1795436600948.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-trench-coat.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 			{
 				id: "black",
 				name: "Black",
 				hex: "#121212",
-				image: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+				image: "/images/product-wool-coat.webp",
 				images: [
-					"/src/assets/images/product_wool_coat_1795436579762.jpg",
-					"/src/assets/images/hero_cos_campaign_1795436599958.jpg",
+					"/images/product-wool-coat.webp",
+					"/images/hero-campaign-1600.webp",
 				],
 			},
 			{
 				id: "putty",
 				name: "Putty Gray",
 				hex: "#B9B7B1",
-				image: "/src/assets/images/product_cashmere_knit_1795436600585.jpg",
+				image: "/images/product-cashmere-knit.webp",
 				images: [
-					"/src/assets/images/product_cashmere_knit_1795436600585.jpg",
-					"/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg",
+					"/images/product-cashmere-knit.webp",
+					"/images/atelier-tailoring.webp",
 				],
 			},
 		],
@@ -394,7 +401,7 @@ export const MEGA_MENU_CONFIG: NavCategoryConfig[] = [
 				],
 			},
 		],
-		editorialImage: "/src/assets/images/product_wool_coat_1795436579762.jpg",
+		editorialImage: "/images/product-wool-coat.webp",
 		editorialTitle: "Autumn / Winter Form",
 		editorialCaption:
 			"Tailored silhouettes engineered in boiled wool and dense gabardine.",
@@ -421,7 +428,7 @@ export const MEGA_MENU_CONFIG: NavCategoryConfig[] = [
 				],
 			},
 		],
-		editorialImage: "/src/assets/images/product_poplin_shirt_1795436579408.jpg",
+		editorialImage: "/images/product-poplin-shirt.webp",
 		editorialTitle: "Crisp Organic Poplin",
 		editorialCaption:
 			"Sculptural volume and extended cuffs in pure white cotton.",
@@ -447,7 +454,7 @@ export const MEGA_MENU_CONFIG: NavCategoryConfig[] = [
 				],
 			},
 		],
-		editorialImage: "/src/assets/images/product_trench_coat_1795436600948.jpg",
+		editorialImage: "/images/product-trench-coat.webp",
 		editorialTitle: "Modern Menswear",
 		editorialCaption:
 			"Concealed plackets, deep pleats, and storm-repellent cotton gabardine.",
@@ -466,7 +473,7 @@ export const MEGA_MENU_CONFIG: NavCategoryConfig[] = [
 				],
 			},
 		],
-		editorialImage: "/src/assets/images/product_leather_tote_1795436590397.jpg",
+		editorialImage: "/images/product-leather-tote.webp",
 		editorialTitle: "Folded Calfskin",
 		editorialCaption:
 			"Geometric diagonal seams in vegetable-tanned matte black leather.",

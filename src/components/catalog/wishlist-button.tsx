@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { Heart } from "lucide-react";
 import type * as React from "react";
 import { authClient } from "@/lib/auth-client";
@@ -63,16 +62,15 @@ export function WishlistButton({
 
 	if (appearance === "card") {
 		return (
-			<motion.button
+			<button
 				type="button"
-				whileTap={{ scale: 0.88 }}
 				onClick={handleClick}
 				aria-label={label}
 				aria-pressed={isWishlisted}
 				data-testid={`wishlist-button-${productId}`}
 				data-wishlisted={isWishlisted ? "true" : "false"}
 				className={cn(
-					"inline-flex h-9 w-9 items-center justify-center rounded-none bg-background/85 text-foreground backdrop-blur-xs transition-opacity duration-200 hover:bg-background focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+					"inline-flex h-9 w-9 items-center justify-center rounded-none bg-background/85 text-foreground backdrop-blur-xs transition-[opacity,transform,background-color] duration-150 hover:bg-background active:scale-[0.88] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
 					className,
 				)}
 			>
@@ -84,21 +82,20 @@ export function WishlistButton({
 							: "text-foreground",
 					)}
 				/>
-			</motion.button>
+			</button>
 		);
 	}
 
 	return (
-		<motion.button
+		<button
 			type="button"
-			whileTap={{ scale: 0.92 }}
 			onClick={handleClick}
 			aria-label={label}
 			aria-pressed={isWishlisted}
 			data-testid={`wishlist-button-${productId}`}
 			data-wishlisted={isWishlisted ? "true" : "false"}
 			className={cn(
-				"inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-none border border-foreground/25 bg-transparent text-foreground transition-colors duration-200 hover:border-foreground hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+				"inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-none border border-foreground/25 bg-transparent text-foreground transition-[colors,transform] duration-200 hover:border-foreground hover:bg-secondary/40 active:scale-[0.92] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 				isWishlisted && "border-rose-600/40 dark:border-rose-500/40",
 				className,
 			)}
@@ -111,6 +108,6 @@ export function WishlistButton({
 						: "text-foreground",
 				)}
 			/>
-		</motion.button>
+		</button>
 	);
 }

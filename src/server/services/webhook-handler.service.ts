@@ -21,6 +21,10 @@ import type {
 	WebhookHandlingAction,
 } from "@/shared/schemas/payment";
 import {
+	formatSafeErrorForLog,
+	sanitizeMidtransRawPayload,
+} from "../lib/log-sanitizer";
+import {
 	commitOrderStockReservation,
 	releaseOrderStockBatch,
 } from "../lib/order-stock-mutations";
@@ -362,6 +366,8 @@ export function createWebhookHandlerService(
 			);
 			const referenceTime = now();
 
+			const sanitizedPayload = sanitizeMidtransRawPayload(payload);
+
 			if (!verifyMidtransSignature(payload, candidateKeys)) {
 				await database.insert(paymentWebhookLogs).values({
 					paymentId: null,
@@ -371,7 +377,7 @@ export function createWebhookHandlerService(
 					statusCode: statusCodeStr,
 					signatureValid: false,
 					httpStatusReturned: 401,
-					payload,
+					payload: sanitizedPayload,
 					receivedAt: referenceTime,
 				});
 
@@ -442,7 +448,7 @@ export function createWebhookHandlerService(
 						statusCode: statusCodeStr,
 						signatureValid: true,
 						httpStatusReturned: 200,
-						payload,
+						payload: sanitizedPayload,
 						receivedAt: referenceTime,
 					})
 					.onConflictDoNothing({ target: paymentWebhookLogs.idempotencyKey })
@@ -501,7 +507,7 @@ export function createWebhookHandlerService(
 					acquiringBank: meta.acquiringBank ?? paymentRow.acquiringBank,
 					vaNumber: meta.vaNumber ?? paymentRow.vaNumber,
 					fraudStatus: effectiveFraudStatus ?? paymentRow.fraudStatus,
-					rawResponse: payload,
+					rawResponse: sanitizedPayload,
 					updatedAt: referenceTime,
 				};
 
@@ -594,7 +600,7 @@ export function createWebhookHandlerService(
 							.set({
 								midtransStatus:
 									txStatus === "refund" ? "refund" : "partial_refund",
-								rawResponse: payload,
+								rawResponse: sanitizedPayload,
 								updatedAt: referenceTime,
 							})
 							.where(eq(payments.id, paymentRow.id));
@@ -613,7 +619,7 @@ export function createWebhookHandlerService(
 						await tx
 							.update(payments)
 							.set({
-								rawResponse: payload,
+								rawResponse: sanitizedPayload,
 								updatedAt: referenceTime,
 							})
 							.where(eq(payments.id, paymentRow.id));
@@ -786,7 +792,7 @@ export function createWebhookHandlerService(
 				} catch (error) {
 					console.error(
 						"[Webhook Email Hook Error] Gagal memicu notifikasi konfirmasi pesanan:",
-						error,
+						formatSafeErrorForLog(error),
 					);
 				}
 			}

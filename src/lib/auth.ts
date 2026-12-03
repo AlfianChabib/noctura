@@ -9,6 +9,10 @@ import * as schema from "@/db/schema";
 import { adminAuditLogs, users } from "@/db/schema/auth";
 import { isAnonymizedEmail } from "@/server/lib/anonymization-helpers";
 import {
+	formatSafeErrorForLog,
+	redactUrlToken,
+} from "@/server/lib/log-sanitizer";
+import {
 	extractRequestAuditMetadata,
 	parseRegistrationConsentsHeader,
 	REGISTRATION_CONSENTS_HEADER,
@@ -53,13 +57,16 @@ export const auth = betterAuth({
 		enabled: true,
 		requireEmailVerification: true,
 		sendResetPassword: async ({ user, url }) => {
-			if (
-				process.env.NODE_ENV === "development" ||
-				!process.env.RESEND_API_KEY
-			) {
-				console.log(
-					`[Better Auth] Reset password link for ${user.email}: ${url}`,
-				);
+			if (!process.env.RESEND_API_KEY) {
+				if (process.env.NODE_ENV === "development") {
+					console.info(
+						`[Better Auth] Reset password delivery skipped in development (userId=${user.id}, url=${redactUrlToken(url)})`,
+					);
+				} else {
+					console.error(
+						"[Better Auth] RESEND_API_KEY missing: password reset email could not be dispatched.",
+					);
+				}
 				return;
 			}
 			void emailOrchestrator.onPasswordResetRequested({
@@ -72,13 +79,16 @@ export const auth = betterAuth({
 	},
 	emailVerification: {
 		sendVerificationEmail: async ({ user, url }) => {
-			if (
-				process.env.NODE_ENV === "development" ||
-				!process.env.RESEND_API_KEY
-			) {
-				console.log(
-					`[Better Auth] Verification link for ${user.email}: ${url}`,
-				);
+			if (!process.env.RESEND_API_KEY) {
+				if (process.env.NODE_ENV === "development") {
+					console.info(
+						`[Better Auth] Verification email delivery skipped in development (userId=${user.id}, url=${redactUrlToken(url)})`,
+					);
+				} else {
+					console.error(
+						"[Better Auth] RESEND_API_KEY missing: verification email could not be dispatched.",
+					);
+				}
 				return;
 			}
 			void emailOrchestrator.onUserRegistered({
@@ -287,7 +297,7 @@ export const auth = betterAuth({
 				} catch (err) {
 					console.error(
 						"[AuthAuditHook] Failed to persist admin audit log:",
-						err,
+						formatSafeErrorForLog(err),
 					);
 				}
 				return;

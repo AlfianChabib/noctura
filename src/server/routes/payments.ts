@@ -1,6 +1,7 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { retryPaymentParamsSchema } from "@/shared/schemas/payment";
 import { type AuthEnv, requireRole } from "../middleware/auth";
+import { createAccountActionRateLimitMiddleware } from "../middleware/rate-limit";
 import { zodValidator } from "../middleware/validate";
 import { midtransService } from "../services/midtrans.service";
 import type { MidtransService } from "../types/midtrans";
@@ -8,15 +9,21 @@ import type { MidtransService } from "../types/midtrans";
 export interface PaymentsRouteOptions {
 	service?: Pick<MidtransService, "retryOrderPayment">;
 	authMiddleware?: MiddlewareHandler<AuthEnv>;
+	rateLimitMiddleware?: MiddlewareHandler<AuthEnv>;
 }
 
 export function createPaymentsRoute({
 	service = midtransService,
 	authMiddleware = requireRole(["customer"]),
+	rateLimitMiddleware = createAccountActionRateLimitMiddleware(
+		"retry-payment-account",
+		10,
+	),
 }: PaymentsRouteOptions = {}) {
 	return new Hono<AuthEnv>().post(
 		"/orders/:id/retry-payment",
 		authMiddleware,
+		rateLimitMiddleware,
 		zodValidator("param", retryPaymentParamsSchema),
 		async (c) => {
 			const user = c.get("user");

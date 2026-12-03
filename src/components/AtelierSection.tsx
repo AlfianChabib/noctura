@@ -5,10 +5,12 @@ import { ATELIER_MEDIA } from "@/data/catalog";
 
 interface AtelierSectionProps {
 	onOpenDesignSystem: () => void;
+	ctaLabel?: string;
 }
 
 export const AtelierSection: React.FC<AtelierSectionProps> = ({
 	onOpenDesignSystem,
+	ctaLabel = "Open Design System Specification",
 }) => {
 	const [imgFailed, setImgFailed] = useState(false);
 
@@ -17,14 +19,18 @@ export const AtelierSection: React.FC<AtelierSectionProps> = ({
 	return (
 		<section
 			aria-label="Material Study and Architecture"
-			className="border-t border-border bg-background"
+			className="cv-auto-section border-t border-border bg-background"
 		>
 			<div className="mx-auto grid max-w-360 grid-cols-1 lg:grid-cols-12 items-stretch">
-				<div className="lg:col-span-6 bg-studio overflow-hidden">
+				<div className="lg:col-span-6 aspect-4/3 lg:aspect-auto bg-studio overflow-hidden">
 					{!imgFailed ? (
 						<img
 							src={ATELIER_MEDIA.image}
+							width={ATELIER_MEDIA.width}
+							height={ATELIER_MEDIA.height}
 							alt={ATELIER_MEDIA.alt}
+							loading="lazy"
+							decoding="async"
 							referrerPolicy="no-referrer"
 							onError={() => setImgFailed(true)}
 							className="h-full min-h-85 w-full object-cover"
@@ -86,7 +92,7 @@ export const AtelierSection: React.FC<AtelierSectionProps> = ({
 								onClick={onOpenDesignSystem}
 								className="h-11"
 							>
-								<span>Open Design System Specification</span>
+								<span>{ctaLabel}</span>
 								<ArrowRight className="h-3.5 w-3.5 stroke-[1.5]" />
 							</Button>
 						</div>

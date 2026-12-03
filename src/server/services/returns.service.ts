@@ -16,6 +16,7 @@ import { productVariants, stockMovements } from "@/db/schema/catalog";
 import { paymentRefunds, payments, shipments } from "@/db/schema/logistics";
 import { orderItems, orders, returnRequests } from "@/db/schema/orders";
 import { isStaffRole } from "@/lib/auth-access";
+import { formatSafeErrorForLog } from "@/server/lib/log-sanitizer";
 import { lockProductVariantsAscending } from "@/server/lib/order-stock-mutations";
 import {
 	buildPaginationMeta,
@@ -1064,7 +1065,10 @@ export function createReturnsService(
 				decisionNotes: hydrated.qcNotes ?? undefined,
 			});
 		})().catch((err) => {
-			console.warn("[ReturnsService] Gagal mengirim email pembaruan RMA:", err);
+			console.warn(
+				"[ReturnsService] Gagal mengirim email pembaruan RMA:",
+				formatSafeErrorForLog(err),
+			);
 		});
 	}
 

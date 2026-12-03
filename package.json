@@ -30,6 +30,7 @@
     "db:studio": "drizzle-kit studio",
     "worker:stock-cleaner": "tsx scripts/run-stock-worker.ts",
     "test:concurrency": "tsx --test tests/load/concurrency-checkout.test.ts",
+    "test:security": "tsx --test tests/security/webhook-timing.test.ts tests/security/rbac-penetration.test.ts tests/security/hardening-rate-limit-headers.test.ts",
     "simulate:flash-sale": "tsx scripts/simulate-flash-sale.ts",
     "email": "email dev --dir src/emails --port 3001"
   },

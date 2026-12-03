@@ -1,6 +1,7 @@
 import type { ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { formatSafeErrorForLog } from "../lib/log-sanitizer";
 
 export interface ApiErrorResponse {
 	success: false;
@@ -36,7 +37,10 @@ export class ApiDomainError extends HTTPException {
 export const errorHandler: ErrorHandler = (err, c) => {
 	if (err instanceof ApiDomainError) {
 		if (err.status >= 500) {
-			console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
+			console.error(
+				`[API Error] ${c.req.method} ${c.req.path}:`,
+				formatSafeErrorForLog(err),
+			);
 		}
 		return c.json<ApiErrorResponse>(
 			{
@@ -54,7 +58,10 @@ export const errorHandler: ErrorHandler = (err, c) => {
 
 	if (err instanceof HTTPException) {
 		if (err.status >= 500) {
-			console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
+			console.error(
+				`[API Error] ${c.req.method} ${c.req.path}:`,
+				formatSafeErrorForLog(err),
+			);
 		}
 		return c.json<ApiErrorResponse>(
 			{
@@ -68,7 +75,10 @@ export const errorHandler: ErrorHandler = (err, c) => {
 		);
 	}
 
-	console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
+	console.error(
+		`[API Error] ${c.req.method} ${c.req.path}:`,
+		formatSafeErrorForLog(err),
+	);
 	const isDev = process.env.NODE_ENV === "development";
 	return c.json<ApiErrorResponse>(
 		{

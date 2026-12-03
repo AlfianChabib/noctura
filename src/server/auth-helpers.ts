@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import type { Session, User } from "@/lib/auth";
+import { formatSafeErrorForLog } from "./lib/log-sanitizer";
 
 export type AuthSessionResult = {
 	user: User;
@@ -22,7 +23,10 @@ export const getSessionFn = createServerFn({ method: "GET" }).handler(
 			});
 			return session;
 		} catch (error) {
-			console.error("[auth-helpers] Failed to read session:", error);
+			console.error(
+				"[auth-helpers] Failed to read session:",
+				formatSafeErrorForLog(error),
+			);
 			return null;
 		}
 	},

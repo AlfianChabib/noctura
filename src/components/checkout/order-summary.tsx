@@ -100,7 +100,11 @@ export const OrderSummary = withCheckoutForm({
 									{thumbUrl ? (
 										<img
 											src={thumbUrl}
+											width={240}
+											height={320}
 											alt={item.productName}
+											loading="lazy"
+											decoding="async"
 											referrerPolicy="no-referrer"
 											className="h-full w-full object-cover object-top"
 										/>

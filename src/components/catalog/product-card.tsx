@@ -90,8 +90,9 @@ function mapProductListItemToCardProduct(item: ProductListItem): {
 		featuredRank: 0,
 	};
 
-	const lqipUrl = fallbackPrimary
-		? buildFashionLqipUrl(fallbackPrimary)
+	const leadDisplayImage = item.colors[0]?.primaryImageUrl ?? fallbackPrimary;
+	const lqipUrl = leadDisplayImage
+		? buildFashionLqipUrl(leadDisplayImage)
 		: undefined;
 
 	return {

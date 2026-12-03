@@ -18,6 +18,10 @@ const updateItemQuantitySchema = z.object({
 	quantity: z.number().int().nonnegative(),
 });
 
+const cartVariantParamSchema = z.object({
+	variantId: z.uuid({ error: "Variant ID harus berupa UUID yang valid." }),
+});
+
 export function createCartRoute({
 	service = cartService,
 	authMiddleware = requireRole(["customer"]),
@@ -43,10 +47,11 @@ export function createCartRoute({
 		})
 		.patch(
 			"/items/:variantId",
+			zodValidator("param", cartVariantParamSchema),
 			zodValidator("json", updateItemQuantitySchema),
 			async (c) => {
 				const user = c.get("user");
-				const variantId = c.req.param("variantId");
+				const { variantId } = c.req.valid("param");
 				const { quantity } = c.req.valid("json");
 				const result = await service.updateCartItemQuantity(
 					user.id,
@@ -56,12 +61,16 @@ export function createCartRoute({
 				return c.json(result, 200);
 			},
 		)
-		.delete("/items/:variantId", async (c) => {
-			const user = c.get("user");
-			const variantId = c.req.param("variantId");
-			const result = await service.removeCartItem(user.id, variantId);
-			return c.json(result, 200);
-		})
+		.delete(
+			"/items/:variantId",
+			zodValidator("param", cartVariantParamSchema),
+			async (c) => {
+				const user = c.get("user");
+				const { variantId } = c.req.valid("param");
+				const result = await service.removeCartItem(user.id, variantId);
+				return c.json(result, 200);
+			},
+		)
 		.delete("/", async (c) => {
 			const user = c.get("user");
 			const result = await service.clearUserCart(user.id);

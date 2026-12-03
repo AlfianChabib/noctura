@@ -1,9 +1,14 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import { secureHeaders } from "hono/secure-headers";
 import { auth } from "@/lib/auth";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
+import { createAuthRateLimitMiddleware } from "./middleware/rate-limit";
+import {
+	createApiSecurityHeadersMiddleware,
+	evaluateCorsOrigin,
+	resolveAllowedCorsOrigins,
+} from "./middleware/security-headers";
 import { timingMiddleware } from "./middleware/timing";
 import { addressesRoute } from "./routes/addresses";
 import { adminOrdersRoute } from "./routes/admin-orders";
@@ -32,11 +37,11 @@ export const app = new Hono().basePath("/api");
 
 app.use("*", logger());
 app.use("*", timingMiddleware());
-app.use("*", secureHeaders());
+app.use("*", createApiSecurityHeadersMiddleware());
 app.use(
 	"*",
 	cors({
-		origin: (origin) => origin || "*",
+		origin: (origin) => evaluateCorsOrigin(origin, resolveAllowedCorsOrigins()),
 		credentials: true,
 		allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
 		allowHeaders: [
@@ -51,6 +56,7 @@ app.use(
 app.onError(errorHandler);
 app.notFound(notFoundHandler);
 
+app.use("/auth/*", createAuthRateLimitMiddleware());
 app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
 
 const routes = app

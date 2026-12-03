@@ -402,7 +402,7 @@ function StorefrontPage() {
 																title="The Autumn / Winter Atelier"
 																eyebrow="Capsule Highlight"
 																subtitle="Architectural virgin wool coats and double-faced cashmere tailored in pure minimalist lines."
-																image="/src/assets/images/editorial_atelier_tailoring_1795436601242.jpg"
+																image="/images/atelier-tailoring.webp"
 																ctaLabel="Discover Tailoring"
 																onCtaClick={scrollToCollection}
 																spanCols={gridDensity === "4" ? 2 : 1}

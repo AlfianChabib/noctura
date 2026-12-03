@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /products
+Disallow: /api/
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /account
+Disallow: /checkout
+Disallow: /orders
+Disallow: /privacy
+Disallow: /wishlist

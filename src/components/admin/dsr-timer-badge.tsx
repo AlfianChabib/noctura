@@ -123,7 +123,7 @@ export function DsrTimerBadge({
 		) {
 			return parsedDeadline - fallbackRemainingHours * MS_PER_HOUR;
 		}
-		return Date.now();
+		return !Number.isNaN(parsedDeadline) ? parsedDeadline : 0;
 	});
 
 	useEffect(() => {

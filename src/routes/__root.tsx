@@ -1,4 +1,3 @@
-import { TanStackDevtools } from "@tanstack/react-devtools";
 import type { QueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
@@ -7,17 +6,87 @@ import {
 	Link,
 	Scripts,
 } from "@tanstack/react-router";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
-import { AuthPromptModal } from "@/components/auth/auth-prompt-modal";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ImpersonationBanner } from "@/components/auth/impersonation-banner";
 import { Toaster } from "@/components/ui/toaster";
 import { useGuestCartHydration } from "@/hooks/use-cart-count";
 import { useSyncCart } from "@/hooks/use-sync-cart";
-import { setPublicRuntimeEnv } from "@/lib/public-env";
+import { getPublicEnv, setPublicRuntimeEnv } from "@/lib/public-env";
 import { getPublicEnvFn } from "@/server/public-env";
-import TanStackQueryDevtools from "../integrations/tanstack-query/devtools";
+import { useAuthModalStore } from "@/store/auth-modal.store";
 import appCss from "../styles.css?url";
+
+const LazyAuthPromptModal = lazy(() =>
+	import("@/components/auth/auth-prompt-modal").then((mod) => ({
+		default: mod.AuthPromptModal,
+	})),
+);
+
+const LazyDevtools = import.meta.env.DEV
+	? lazy(async () => {
+			const [
+				{ TanStackDevtools },
+				{ TanStackRouterDevtoolsPanel },
+				{ default: TanStackQueryDevtools },
+			] = await Promise.all([
+				import("@tanstack/react-devtools"),
+				import("@tanstack/react-router-devtools"),
+				import("../integrations/tanstack-query/devtools"),
+			]);
+
+			return {
+				default: function DevtoolsBundle() {
+					return (
+						<TanStackDevtools
+							config={{
+								position: "bottom-right",
+							}}
+							plugins={[
+								{
+									name: "Tanstack Router",
+									render: <TanStackRouterDevtoolsPanel />,
+								},
+								TanStackQueryDevtools,
+							]}
+						/>
+					);
+				},
+			};
+		})
+	: null;
+
+function ClientDevtools() {
+	const [mounted, setMounted] = useState(false);
+
+	useEffect(() => {
+		setMounted(true);
+	}, []);
+
+	if (!import.meta.env.DEV || !LazyDevtools || !mounted) {
+		return null;
+	}
+
+	return (
+		<Suspense fallback={null}>
+			<LazyDevtools />
+		</Suspense>
+	);
+}
+
+const GOOGLE_FONTS_URL =
+	"https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap";
+
+function resolveImageKitPreconnectOrigin(
+	endpoint: string | undefined,
+): string | null {
+	if (!endpoint) return null;
+	try {
+		return new URL(endpoint).origin;
+	} catch {
+		return null;
+	}
+}
 
 interface MyRouterContext {
 	queryClient: QueryClient;
@@ -26,44 +95,79 @@ interface MyRouterContext {
 export const Route = createRootRouteWithContext<MyRouterContext>()({
 	staleTime: Number.POSITIVE_INFINITY,
 	loader: () => getPublicEnvFn(),
-	head: () => ({
-		meta: [
-			{
-				charSet: "utf-8",
-			},
-			{
-				name: "viewport",
-				content: "width=device-width, initial-scale=1",
-			},
-			{
-				title: "NOCTURA",
-			},
-			{
-				name: "description",
-				content:
-					"Centred on impeccable craftsmanship, the NOCTURA collection is led by modern suiting and assured foundational pieces",
-			},
-		],
-		links: [
-			{
-				rel: "preconnect",
-				href: "https://fonts.googleapis.com",
-			},
-			{
-				rel: "preconnect",
-				href: "https://fonts.gstatic.com",
-				crossOrigin: "anonymous",
-			},
-			{
-				rel: "stylesheet",
-				href: "https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
-			},
-			{
-				rel: "stylesheet",
-				href: appCss,
-			},
-		],
-	}),
+	head: ({ loaderData }) => {
+		const imageKitOrigin = resolveImageKitPreconnectOrigin(
+			loaderData?.VITE_IMAGEKIT_URL_ENDPOINT ??
+				getPublicEnv().VITE_IMAGEKIT_URL_ENDPOINT,
+		);
+		const preconnectOrigins = Array.from(
+			new Set(
+				["https://ik.imagekit.io", imageKitOrigin].filter((v): v is string =>
+					Boolean(v),
+				),
+			),
+		);
+
+		return {
+			meta: [
+				{
+					charSet: "utf-8",
+				},
+				{
+					name: "viewport",
+					content: "width=device-width, initial-scale=1",
+				},
+				{
+					title: "NOCTURA",
+				},
+				{
+					name: "description",
+					content:
+						"Centred on impeccable craftsmanship, the NOCTURA collection is led by modern suiting and assured foundational pieces",
+				},
+			],
+			links: [
+				{
+					rel: "icon",
+					type: "image/svg+xml",
+					href: "/favicon.svg",
+				},
+				{
+					rel: "alternate icon",
+					href: "/favicon.ico",
+				},
+				{
+					rel: "preload",
+					as: "style",
+					href: appCss,
+				},
+				{
+					rel: "stylesheet",
+					href: appCss,
+				},
+				{
+					rel: "preconnect",
+					href: "https://fonts.googleapis.com",
+				},
+				{
+					rel: "preconnect",
+					href: "https://fonts.gstatic.com",
+					crossOrigin: "anonymous",
+				},
+				...preconnectOrigins.flatMap((origin) => [
+					{
+						rel: "preconnect",
+						href: origin,
+						crossOrigin: "anonymous" as const,
+					},
+					{
+						rel: "dns-prefetch",
+						href: origin,
+					},
+				]),
+			],
+		};
+	},
 	errorComponent: RootErrorComponent,
 	notFoundComponent: RootNotFoundComponent,
 	shellComponent: RootDocument,
@@ -173,31 +277,31 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 	setPublicRuntimeEnv(publicEnv);
 	useGuestCartHydration();
 	useSyncCart();
+	const authModalOpen = useAuthModalStore((s) => s.isOpen);
+	const [fontsMedia, setFontsMedia] = useState<"print" | "all">("print");
+
+	useEffect(() => {
+		setFontsMedia("all");
+	}, []);
 
 	return (
 		<html lang="en">
 			<head>
 				<HeadContent />
+				<link rel="stylesheet" href={GOOGLE_FONTS_URL} media={fontsMedia} />
 			</head>
 			<body>
 				<NuqsAdapter>
 					<ImpersonationBanner />
 					{children}
-					<AuthPromptModal />
+					{authModalOpen && (
+						<Suspense fallback={null}>
+							<LazyAuthPromptModal />
+						</Suspense>
+					)}
 					<Toaster />
 				</NuqsAdapter>
-				<TanStackDevtools
-					config={{
-						position: "bottom-right",
-					}}
-					plugins={[
-						{
-							name: "Tanstack Router",
-							render: <TanStackRouterDevtoolsPanel />,
-						},
-						TanStackQueryDevtools,
-					]}
-				/>
+				<ClientDevtools />
 				<Scripts />
 			</body>
 		</html>

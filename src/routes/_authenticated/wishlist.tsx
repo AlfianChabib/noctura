@@ -149,6 +149,8 @@ function WishlistProductCard({ item }: { item: WishlistItem }) {
 						{imageUrl ? (
 							<img
 								src={imageUrl}
+								width={800}
+								height={1067}
 								alt={item.product.primaryImage?.altText || item.product.name}
 								loading="lazy"
 								decoding="async"

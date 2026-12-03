@@ -270,7 +270,11 @@ export function GuestCartDrawer() {
 														{thumbnailUrl ? (
 															<img
 																src={thumbnailUrl}
+																width={400}
+																height={533}
 																alt={item.imageAlt ?? "Product thumbnail"}
+																loading="lazy"
+																decoding="async"
 																referrerPolicy="no-referrer"
 																className="h-full w-full object-cover object-top"
 															/>

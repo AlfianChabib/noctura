@@ -1,4 +1,4 @@
-import { buildFashionImageUrl } from "@/lib/imagekit";
+import { buildFashionImageUrl, buildFashionSrcSet } from "@/lib/imagekit";
 import type { GenderAudience } from "@/shared/schemas/catalog";
 
 export interface ProductSeoVariant {
@@ -224,13 +224,35 @@ export function buildProductBreadcrumbJsonLd(
 	};
 }
 
+function resolvePreloadGalleryImage(
+	product: ProductSeoInput,
+	selectedColor?: string,
+) {
+	const normalizedColor = selectedColor?.trim().toLowerCase();
+	if (normalizedColor) {
+		const colorMatch = product.media.find(
+			(m) =>
+				m.mediaType === "image" &&
+				m.colorName?.trim().toLowerCase() === normalizedColor,
+		);
+		if (colorMatch) return colorMatch;
+	}
+	return (
+		product.media.find((m) => m.mediaType === "image" && m.isPrimary) ??
+		product.media.find((m) => m.mediaType === "image")
+	);
+}
+
 /**
  * Builds complete SSR `<head>` metadata (title, description, self-referencing canonical,
- * Open Graph, Twitter Card, and Schema.org JSON-LD scripts) for the PDP route.
+ * LCP image preload, Open Graph, Twitter Card, and Schema.org JSON-LD scripts) for the PDP route.
  */
 export function buildProductHeadMetadata(
 	product: ProductSeoInput | null,
 	origin: string,
+	options?: {
+		selectedColor?: string;
+	},
 ) {
 	if (!product) {
 		return {
@@ -268,6 +290,17 @@ export function buildProductHeadMetadata(
 			: resolvedLeadImage
 		: undefined;
 
+	const preloadImage = resolvePreloadGalleryImage(
+		product,
+		options?.selectedColor,
+	);
+	const preloadHref = preloadImage
+		? buildFashionImageUrl(preloadImage.url, { width: 1200 })
+		: "";
+	const preloadSrcSet = preloadImage
+		? buildFashionSrcSet(preloadImage.url, [400, 800, 1200, 1600])
+		: "";
+
 	const jsonLd = [
 		buildProductGroupJsonLd(product, cleanOrigin),
 		buildProductBreadcrumbJsonLd(product, cleanOrigin),
@@ -301,7 +334,26 @@ export function buildProductHeadMetadata(
 			{ name: "twitter:description", content: description },
 			...(ogImage ? [{ name: "twitter:image", content: ogImage }] : []),
 		],
-		links: [{ rel: "canonical", href: canonicalUrl }],
+		links: [
+			{ rel: "canonical", href: canonicalUrl },
+			...(preloadHref
+				? [
+						{
+							rel: "preload",
+							as: "image",
+							href: preloadHref,
+							...(preloadSrcSet
+								? {
+										imageSrcSet: preloadSrcSet,
+										imageSizes: "(max-width: 1024px) 100vw, 55vw",
+									}
+								: {}),
+							fetchPriority: "high" as const,
+							referrerPolicy: "no-referrer" as const,
+						},
+					]
+				: []),
+		],
 		scripts: [
 			{
 				type: "application/ld+json",

@@ -26,6 +26,7 @@ export const env = createEnv({
 		// Server & Canonical URLs
 		SERVER_URL: z.url().optional(),
 		PORT: z.coerce.number().default(3000),
+		CORS_ALLOWED_ORIGINS: z.string().optional(),
 
 		// Database Connection (PostgreSQL)
 		DATABASE_URL: z.string().min(1).optional(),
@@ -89,6 +90,7 @@ export const env = createEnv({
 			(hasImportMetaEnv ? import.meta.env.MODE : undefined),
 		PORT: processEnv.PORT,
 		SERVER_URL: processEnv.SERVER_URL,
+		CORS_ALLOWED_ORIGINS: processEnv.CORS_ALLOWED_ORIGINS,
 		DATABASE_URL: processEnv.DATABASE_URL,
 		DATABASE_URL_POOLER:
 			processEnv.DATABASE_URL_POOLER || processEnv.DATABASE_URL_POOLED,

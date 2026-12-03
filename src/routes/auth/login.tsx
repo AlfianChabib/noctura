@@ -11,6 +11,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { sanitizeRedirectPath } from "@/shared/utils/redirect";
 
 interface LoginSearchParams {
 	redirect?: string;
@@ -20,8 +21,7 @@ interface LoginSearchParams {
 export const Route = createFileRoute("/auth/login")({
 	validateSearch: (search: Record<string, unknown>): LoginSearchParams => {
 		return {
-			redirect:
-				typeof search.redirect === "string" ? search.redirect : undefined,
+			redirect: sanitizeRedirectPath(search.redirect),
 			mode: search.mode === "register" ? "register" : "signin",
 		};
 	},
@@ -35,7 +35,7 @@ function LoginPage() {
 	);
 
 	const handleSignInSuccess = () => {
-		const target = redirectUrl || "/";
+		const target = sanitizeRedirectPath(redirectUrl) ?? "/";
 		window.location.href = target;
 	};
 

@@ -1,22 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
 import { Heart, Menu, Moon, Search, ShoppingBag, Sun, X } from "lucide-react";
 import type * as React from "react";
-import { useEffect, useRef, useState } from "react";
-import { GuestCartDrawer } from "@/components/catalog/cart-drawer";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetTitle,
-} from "@/components/ui/sheet";
 import { useCartCount } from "@/hooks/use-cart-count";
-import { COS_EASE } from "@/lib/motion";
 import { useWishlistQuery } from "@/lib/queries/wishlist";
 import { cn } from "@/lib/utils";
 import type { GenderAudience } from "@/shared/schemas/catalog";
 import { uiActions, useUiStore } from "@/store/ui.store";
+
+const LazyGuestCartDrawer = lazy(() =>
+	import("@/components/catalog/cart-drawer").then((mod) => ({
+		default: mod.GuestCartDrawer,
+	})),
+);
+
+const LazyMobileNavSheet = lazy(() =>
+	import("@/components/catalog/mobile-nav-sheet").then((mod) => ({
+		default: mod.MobileNavSheet,
+	})),
+);
 
 interface StorefrontShellProps {
 	children: React.ReactNode;
@@ -48,11 +51,26 @@ export function StorefrontShell({
 }: StorefrontShellProps) {
 	const [searchOpen, setSearchOpen] = useState(Boolean(searchValue));
 	const mobileNavOpen = useUiStore((s) => s.isMobileMenuOpen);
+	const [mobileNavMounted, setMobileNavMounted] = useState(false);
+	const cartDrawerOpen = useUiStore((s) => s.isCartDrawerOpen);
+	const [cartDrawerMounted, setCartDrawerMounted] = useState(false);
 	const liveBagCount = useCartCount();
 	const resolvedBagCount = bagCount ?? liveBagCount;
 	const { isAuthenticated, count: wishlistCount } = useWishlistQuery();
 	const [isDark, setIsDark] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+	useEffect(() => {
+		if (cartDrawerOpen) {
+			setCartDrawerMounted(true);
+		}
+	}, [cartDrawerOpen]);
+
+	useEffect(() => {
+		if (mobileNavOpen) {
+			setMobileNavMounted(true);
+		}
+	}, [mobileNavOpen]);
 
 	useEffect(() => {
 		setIsDark(document.documentElement.classList.contains("dark"));
@@ -87,8 +105,7 @@ export function StorefrontShell({
 						</button>
 
 						<Link
-							to="/products"
-							search={{}}
+							to="/"
 							className="font-display text-[19px] font-semibold tracking-[0.26em] text-foreground whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
 						>
 							NOCTURA
@@ -185,7 +202,7 @@ export function StorefrontShell({
 							onClick={() => uiActions.openCartDrawer()}
 							aria-label={`Open shopping bag, ${resolvedBagCount} ${resolvedBagCount === 1 ? "item" : "items"}`}
 							data-testid="header-bag-button"
-							className="inline-flex h-10 items-center gap-2 whitespace-nowrap shrink-0 rounded-none border border-foreground bg-primary px-4 text-[12px] font-medium tracking-[0.06em] text-primary-foreground transition-colors duration-200 hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="inline-flex h-10 min-w-23 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-none border border-foreground bg-primary px-4 text-[12px] font-medium tracking-[0.06em] text-primary-foreground transition-colors duration-200 hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 						>
 							<ShoppingBag className="h-3.5 w-3.5 stroke-[1.5]" />
 							<span className="tabular-nums">Bag ({resolvedBagCount})</span>
@@ -193,105 +210,56 @@ export function StorefrontShell({
 					</div>
 				</div>
 
-				<AnimatePresence>
-					{searchOpen && (
-						<motion.div
-							key="plp-search-bar"
-							initial={{ opacity: 0, y: -6 }}
-							animate={{ opacity: 1, y: 0 }}
-							exit={{ opacity: 0, y: -6 }}
-							transition={{ duration: 0.22, ease: COS_EASE }}
-							className="border-t border-border bg-background"
+				{searchOpen && (
+					<div className="border-t border-border bg-background animate-in fade-in duration-150">
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								onSearchSubmit?.(searchValue);
+							}}
+							className="mx-auto flex max-w-360 items-center gap-4 px-4 py-3 sm:px-8 lg:px-12"
 						>
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									onSearchSubmit?.(searchValue);
-								}}
-								className="mx-auto flex max-w-360 items-center gap-4 px-4 py-3 sm:px-8 lg:px-12"
-							>
-								<Search className="h-4 w-4 shrink-0 stroke-[1.5] text-muted-foreground" />
-								<label htmlFor="plp-header-search" className="sr-only">
-									Search products by name, brand, or SKU
-								</label>
-								<Input
-									id="plp-header-search"
-									ref={searchInputRef}
-									type="search"
-									value={searchValue}
-									onChange={(e) => onSearchChange(e.target.value)}
-									placeholder="Search garments, fabrics, brand, or SKU..."
-									className="h-9 border-0 border-b border-transparent bg-transparent px-0 text-sm focus-visible:border-foreground"
-								/>
-								{searchValue && (
-									<button
-										type="button"
-										onClick={() => onSearchChange("")}
-										className="text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
-									>
-										Clear
-									</button>
-								)}
-							</form>
-						</motion.div>
-					)}
-				</AnimatePresence>
+							<Search className="h-4 w-4 shrink-0 stroke-[1.5] text-muted-foreground" />
+							<label htmlFor="plp-header-search" className="sr-only">
+								Search products by name, brand, or SKU
+							</label>
+							<Input
+								id="plp-header-search"
+								ref={searchInputRef}
+								type="search"
+								value={searchValue}
+								onChange={(e) => onSearchChange(e.target.value)}
+								placeholder="Search garments, fabrics, brand, or SKU..."
+								className="h-9 border-0 border-b border-transparent bg-transparent px-0 text-sm focus-visible:border-foreground"
+							/>
+							{searchValue && (
+								<button
+									type="button"
+									onClick={() => onSearchChange("")}
+									className="text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground whitespace-nowrap shrink-0"
+								>
+									Clear
+								</button>
+							)}
+						</form>
+					</div>
+				)}
 
-				<Sheet open={mobileNavOpen} onOpenChange={uiActions.setMobileMenuOpen}>
-					<AnimatePresence>
-						{mobileNavOpen && (
-							<SheetContent side="left" className="p-0">
-								<div className="border-b border-border px-6 py-5">
-									<SheetTitle>Navigation</SheetTitle>
-									<SheetDescription className="sr-only">
-										Browse NOCTURA departments
-									</SheetDescription>
-								</div>
-								<nav className="flex flex-col divide-y divide-border px-6 py-2">
-									{DEPARTMENT_LINKS.map((item) => (
-										<Link
-											key={item.label}
-											to="/products"
-											search={
-												item.genderAudience
-													? { genderAudience: item.genderAudience }
-													: {}
-											}
-											onClick={() => uiActions.closeMobileMenu()}
-											className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground"
-										>
-											<span>{item.label}</span>
-										</Link>
-									))}
-									<Link
-										to="/wishlist"
-										onClick={() => uiActions.closeMobileMenu()}
-										className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground"
-									>
-										<span>
-											Wishlist
-											{isAuthenticated && wishlistCount > 0
-												? ` (${wishlistCount})`
-												: ""}
-										</span>
-									</Link>
-									<Link
-										to="/auth/login"
-										onClick={() => uiActions.closeMobileMenu()}
-										className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground"
-									>
-										<span>Account &amp; Sign In</span>
-									</Link>
-								</nav>
-							</SheetContent>
-						)}
-					</AnimatePresence>
-				</Sheet>
+				{(mobileNavMounted || mobileNavOpen) && (
+					<Suspense fallback={null}>
+						<LazyMobileNavSheet
+							open={mobileNavOpen}
+							departmentLinks={DEPARTMENT_LINKS}
+							isAuthenticated={isAuthenticated}
+							wishlistCount={wishlistCount}
+						/>
+					</Suspense>
+				)}
 			</header>
 
 			<main className="flex-1">{children}</main>
 
-			<footer className="border-t border-border bg-background text-foreground">
+			<footer className="cv-auto-section border-t border-border bg-background text-foreground">
 				<div className="mx-auto max-w-360 px-4 py-14 sm:px-8 lg:px-12">
 					<div className="grid grid-cols-2 gap-10 md:grid-cols-4">
 						<div className="col-span-2 md:col-span-1 space-y-3">
@@ -379,7 +347,11 @@ export function StorefrontShell({
 					</div>
 				</div>
 			</footer>
-			<GuestCartDrawer />
+			{(cartDrawerMounted || cartDrawerOpen) && (
+				<Suspense fallback={null}>
+					<LazyGuestCartDrawer />
+				</Suspense>
+			)}
 		</div>
 	);
 }

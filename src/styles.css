@@ -96,6 +96,17 @@
   }
 }
 
+@layer utilities {
+  .aspect-fashion-portrait {
+    aspect-ratio: 3 / 4;
+  }
+
+  .cv-auto-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

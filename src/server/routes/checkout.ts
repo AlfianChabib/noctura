@@ -5,6 +5,7 @@ import {
 } from "@/shared/schemas/checkout";
 import { extractRequestAuditMetadata } from "../lib/privacy-helpers";
 import { type AuthEnv, requireRole } from "../middleware/auth";
+import { createCheckoutRateLimitMiddleware } from "../middleware/rate-limit";
 import { zodValidator } from "../middleware/validate";
 import { checkoutService } from "../services/checkout.service";
 import type { CheckoutService } from "../types/checkout";
@@ -12,15 +13,18 @@ import type { CheckoutService } from "../types/checkout";
 export interface CheckoutRouteOptions {
 	service?: CheckoutService;
 	authMiddleware?: MiddlewareHandler<AuthEnv>;
+	rateLimitMiddleware?: MiddlewareHandler<AuthEnv>;
 }
 
 export function createCheckoutRoute({
 	service = checkoutService,
 	authMiddleware = requireRole(["customer"]),
+	rateLimitMiddleware = createCheckoutRateLimitMiddleware(),
 }: CheckoutRouteOptions = {}) {
 	return new Hono<AuthEnv>().post(
 		"/",
 		authMiddleware,
+		rateLimitMiddleware,
 		zodValidator("header", checkoutHeaderSchema),
 		zodValidator("json", checkoutInputSchema),
 		async (c) => {

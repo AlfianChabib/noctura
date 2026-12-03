@@ -138,6 +138,8 @@ export function ProductGallery({
 									) : thumbUrl && !failedIds[item.id] ? (
 										<img
 											src={thumbUrl}
+											width={400}
+											height={533}
 											alt={
 												item.altText || `${productName} thumbnail ${idx + 1}`
 											}
@@ -189,12 +191,14 @@ export function ProductGallery({
 							src={activeImageUrl}
 							srcSet={activeSrcSet || undefined}
 							sizes="(max-width: 1024px) 100vw, 55vw"
+							width={1200}
+							height={1600}
 							alt={
 								activeItem.altText ||
 								`${productName}${selectedColorName ? ` in ${selectedColorName}` : ""}`
 							}
 							loading={safeIndex === 0 ? "eager" : "lazy"}
-							decoding="async"
+							decoding={safeIndex === 0 ? "sync" : "async"}
 							fetchPriority={safeIndex === 0 ? "high" : "auto"}
 							referrerPolicy="no-referrer"
 							onError={() =>

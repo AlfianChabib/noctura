@@ -1,10 +1,8 @@
-import { motion } from "framer-motion";
 import { Bookmark, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type * as React from "react";
 import { useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ColorVariant, Product } from "@/data/catalog";
-import { COS_IMAGE_TRANSITION, quickAddVariants } from "@/lib/motion";
 import { formatCurrency } from "@/lib/storeLogic";
 import { cn } from "@/lib/utils";
 
@@ -131,23 +129,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
 	const mediaContent =
 		!imgFailed && activeImage ? (
-			<motion.img
-				key={activeImage}
+			<img
 				src={activeImage}
 				srcSet={activeSrcSet || undefined}
 				sizes={activeSrcSet ? imageSizes : undefined}
+				width={800}
+				height={1067}
 				alt={product.imageAlt}
 				loading={imageLoading}
-				decoding="async"
+				decoding={imageLoading === "eager" ? "sync" : "async"}
 				fetchPriority={imageFetchPriority}
 				referrerPolicy="no-referrer"
 				onError={() => setImgFailed(true)}
-				animate={{
-					scale: isHovered ? 1.035 : 1,
-					filter: isHovered ? "brightness(0.96)" : "brightness(1)",
-				}}
-				transition={COS_IMAGE_TRANSITION}
-				className="h-full w-full object-cover object-top will-change-transform"
+				className={cn(
+					"h-full w-full object-cover object-top transition-[transform,filter] duration-500 ease-[var(--ease-editorial)] will-change-transform",
+					isHovered && "scale-[1.035] brightness-[0.96]",
+				)}
 			/>
 		) : (
 			<div className="flex h-full w-full flex-col items-center justify-center bg-secondary px-6 text-center">
@@ -269,9 +266,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 					<div className="absolute right-3 top-3 z-10">{wishlistSlot}</div>
 				) : (
 					onToggleSave && (
-						<motion.button
+						<button
 							type="button"
-							whileTap={{ scale: 0.9 }}
 							onClick={(e) => {
 								e.stopPropagation();
 								onToggleSave(product.id);
@@ -283,7 +279,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 							}
 							aria-pressed={isSaved}
 							className={cn(
-								"absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-none bg-background/85 text-foreground backdrop-blur-xs transition-opacity duration-200 hover:bg-background focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+								"absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-none bg-background/85 text-foreground backdrop-blur-xs transition-[opacity,transform] duration-200 hover:bg-background active:scale-90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
 								isSaved || isHovered
 									? "opacity-100"
 									: "opacity-0 sm:group-focus-within:opacity-100",
@@ -295,17 +291,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 									isSaved && "fill-foreground",
 								)}
 							/>
-						</motion.button>
+						</button>
 					)
 				)}
 
 				{/* Quick-Add Size Overlay Bar — Subtle Slide Up on Hover */}
 				{onQuickAdd && product.sizes.length > 0 && (
-					<motion.div
-						variants={quickAddVariants}
-						initial="rest"
-						animate={isHovered || justAddedSize ? "hover" : "rest"}
-						className="absolute inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 px-3 py-2.5 backdrop-blur-xs"
+					<div
+						className={cn(
+							"absolute inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 px-3 py-2.5 backdrop-blur-xs transition-[opacity,transform] duration-200 ease-[var(--ease-editorial)]",
+							isHovered || justAddedSize
+								? "translate-y-0 opacity-100"
+								: "pointer-events-none translate-y-2 opacity-0",
+						)}
 					>
 						{justAddedSize ? (
 							<div className="flex h-7 items-center justify-center gap-1.5 text-[11px] font-medium tracking-[0.06em] uppercase text-foreground">
@@ -332,7 +330,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 								</div>
 							</div>
 						)}
-					</motion.div>
+					</div>
 				)}
 			</div>
 

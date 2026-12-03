@@ -137,7 +137,7 @@ function AuthenticatedLayout() {
 							size="sm"
 							onClick={() => uiActions.openCartDrawer()}
 							data-testid="account-bag-button"
-							className="text-xs tracking-wider uppercase h-8 px-3"
+							className="text-xs tracking-wider uppercase h-8 px-3 tabular-nums"
 						>
 							<ShoppingBag className="h-3 w-3 mr-1.5" />
 							Bag ({bagCount})
@@ -165,7 +165,7 @@ function AuthenticatedLayout() {
 			<footer className="border-t border-border py-8 text-center text-xs text-muted-foreground print:hidden">
 				<div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
 					<p className="tracking-widest uppercase">
-						NOCTURA © {new Date().getFullYear()} — Client Portal
+						NOCTURA © 2026 — Client Portal
 					</p>
 					<div className="flex gap-6 text-[11px] tracking-wider uppercase">
 						<Link to="/products" search={{}} className="hover:underline">

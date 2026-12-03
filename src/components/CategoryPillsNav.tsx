@@ -1,6 +1,4 @@
-import { motion } from "framer-motion";
 import type * as React from "react";
-import { COS_SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export interface CategoryPillItem {
@@ -22,7 +20,6 @@ export const CategoryPillsNav: React.FC<CategoryPillsNavProps> = ({
 	activeCategory,
 	onSelectCategory,
 	className,
-	layoutIdPrefix = "category-pills",
 }) => {
 	const normalizedItems: CategoryPillItem[] = categories.map((cat) =>
 		typeof cat === "string" ? { id: cat, label: cat } : cat,
@@ -54,13 +51,6 @@ export const CategoryPillsNav: React.FC<CategoryPillsNavProps> = ({
 									: "border-border bg-background text-muted-foreground hover:border-foreground hover:text-foreground",
 							)}
 						>
-							{isActive && (
-								<motion.span
-									layoutId={`${layoutIdPrefix}-active-bg`}
-									transition={COS_SPRING}
-									className="absolute inset-0 bg-foreground -z-10"
-								/>
-							)}
 							<span>{item.label}</span>
 							{typeof item.count === "number" && (
 								<span

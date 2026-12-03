@@ -116,20 +116,38 @@ test("buildProductGroupJsonLd emits valid Schema.org ProductGroup with IDR varia
 	assert.equal(third.offers.availability, "https://schema.org/InStock");
 });
 
-test("buildProductHeadMetadata sets clean canonical URL, Open Graph images, and JSON-LD script", () => {
+test("buildProductHeadMetadata sets clean canonical URL, LCP image preload, Open Graph images, and JSON-LD script", () => {
 	const head = buildProductHeadMetadata(sampleProduct, "https://noctura.id");
-	assert.deepEqual(head.links, [
-		{
-			rel: "canonical",
-			href: "https://noctura.id/products/architectural-wool-overcoat",
-		},
-	]);
+	assert.equal(head.links?.[0]?.rel, "canonical");
+	assert.equal(
+		head.links?.[0]?.href,
+		"https://noctura.id/products/architectural-wool-overcoat",
+	);
+	const preloadLink = head.links?.find(
+		(link): link is Extract<typeof link, { as: string }> =>
+			link.rel === "preload" && "as" in link,
+	);
+	assert.ok(preloadLink);
+	assert.equal(preloadLink.as, "image");
+	assert.ok(preloadLink.href.includes("coat-black-1.jpg"));
+	assert.ok(preloadLink.imageSrcSet?.includes("1600w"));
+	assert.equal(preloadLink.fetchPriority, "high");
+
+	const taupeHead = buildProductHeadMetadata(
+		sampleProduct,
+		"https://noctura.id",
+		{ selectedColor: "Warm Taupe" },
+	);
+	assert.ok(taupeHead.links?.[1]?.href?.includes("coat-taupe-1.jpg"));
 
 	const metaMap = new Map(
-		head.meta.map((entry) => [
-			entry.property ?? entry.name ?? "title",
-			entry.content ?? entry.title,
-		]),
+		head.meta.map((entry) => {
+			const record = entry as Record<string, string | undefined>;
+			return [
+				record.property ?? record.name ?? "title",
+				record.content ?? record.title,
+			];
+		}),
 	);
 
 	assert.equal(metaMap.get("title"), "Architectural Wool Overcoat | NOCTURA");
