@@ -34,9 +34,10 @@ export class ApiDomainError extends HTTPException {
 }
 
 export const errorHandler: ErrorHandler = (err, c) => {
-	console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
-
 	if (err instanceof ApiDomainError) {
+		if (err.status >= 500) {
+			console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
+		}
 		return c.json<ApiErrorResponse>(
 			{
 				success: false,
@@ -52,6 +53,9 @@ export const errorHandler: ErrorHandler = (err, c) => {
 	}
 
 	if (err instanceof HTTPException) {
+		if (err.status >= 500) {
+			console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
+		}
 		return c.json<ApiErrorResponse>(
 			{
 				success: false,
@@ -64,12 +68,16 @@ export const errorHandler: ErrorHandler = (err, c) => {
 		);
 	}
 
+	console.error(`[API Error] ${c.req.method} ${c.req.path}:`, err);
 	const isDev = process.env.NODE_ENV === "development";
 	return c.json<ApiErrorResponse>(
 		{
 			success: false,
 			error: {
-				message: err.message || "Internal Server Error",
+				// Avoid leaking internal DB/runtime details in non-development 500 responses.
+				message: isDev
+					? err.message || "Internal Server Error"
+					: "Internal Server Error",
 				status: 500,
 				...(isDev && err.stack ? { stack: err.stack } : {}),
 			},

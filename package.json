@@ -29,6 +29,8 @@
     "db:pull": "drizzle-kit pull",
     "db:studio": "drizzle-kit studio",
     "worker:stock-cleaner": "tsx scripts/run-stock-worker.ts",
+    "test:concurrency": "tsx --test tests/load/concurrency-checkout.test.ts",
+    "simulate:flash-sale": "tsx scripts/simulate-flash-sale.ts",
     "email": "email dev --dir src/emails --port 3001"
   },
   "dependencies": {

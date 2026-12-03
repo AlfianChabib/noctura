@@ -27,7 +27,8 @@ export const db = drizzle({
 		maxUses: 1,
 	},
 	relations: schema.relations,
-	logger: true,
+	// Opt-in SQL logging prevents stdout bottlenecks under concurrency and avoids leaking PII parameters.
+	logger: process.env.DRIZZLE_LOG === "true",
 });
 export type Database = typeof db;
 export { schema };
