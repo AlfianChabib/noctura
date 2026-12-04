@@ -512,7 +512,7 @@ function AdminUsersManagementPage() {
 				<div>
 					<div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
 						<UserCog className="h-3.5 w-3.5 text-primary" />
-						<span>Super Admin Only · Better Auth Admin Plugin</span>
+						<span>Super Admin Only</span>
 					</div>
 					<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
 						User Management, RBAC &amp; Impersonation Audit
@@ -692,7 +692,7 @@ function AdminUsersManagementPage() {
 						>
 							<SelectTrigger
 								aria-label="Filter status verifikasi email"
-								className="h-10 text-xs"
+								className="h-10 text-xs w-full"
 							>
 								<SelectValue />
 							</SelectTrigger>
@@ -718,7 +718,7 @@ function AdminUsersManagementPage() {
 						>
 							<SelectTrigger
 								aria-label="Filter status banned pengguna"
-								className="h-10 text-xs"
+								className="h-10 text-xs w-full"
 							>
 								<SelectValue />
 							</SelectTrigger>

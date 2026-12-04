@@ -227,20 +227,20 @@ export function StorefrontAuthControl({
 					type="button"
 					aria-label={`Account menu for ${displayName}`}
 					data-testid="header-user-menu-trigger"
-					className="inline-flex h-9 sm:h-10 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-none border border-border bg-background px-2 sm:px-3 text-[12px] font-medium tracking-[0.02em] text-foreground transition-colors duration-200 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-secondary"
+					className="group inline-flex h-9 sm:h-10 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-none border border-border bg-background px-2 sm:px-3 text-[12px] font-medium tracking-[0.02em] text-foreground transition-colors duration-200 hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:border-foreground data-[state=open]:bg-foreground data-[state=open]:text-background data-[state=open]:hover:bg-foreground/90"
 				>
 					{user.image ? (
 						<img
 							src={user.image}
 							alt={displayName}
-							className="size-6 shrink-0 object-cover border border-border"
+							className="size-6 shrink-0 object-cover border border-border group-data-[state=open]:border-background/40"
 							width={24}
 							height={24}
 						/>
 					) : (
 						<span
 							aria-hidden="true"
-							className="flex size-6 shrink-0 items-center justify-center bg-foreground font-mono text-[10px] font-medium tracking-wider uppercase text-background"
+							className="flex size-6 shrink-0 items-center justify-center bg-foreground font-mono text-[10px] font-medium tracking-wider uppercase text-background transition-colors duration-200 group-data-[state=open]:bg-background group-data-[state=open]:text-foreground"
 						>
 							{initials}
 						</span>
@@ -254,12 +254,12 @@ export function StorefrontAuthControl({
 							variant={roleConfig.isStaff ? "default" : "outline"}
 							size="sm"
 							data-testid="header-user-role-badge"
-							className="hidden sm:inline-flex font-mono text-[9px] uppercase tracking-wider"
+							className="hidden sm:inline-flex font-mono text-[9px] uppercase tracking-wider transition-colors duration-200 group-data-[state=open]:border-background/35 group-data-[state=open]:bg-background group-data-[state=open]:text-foreground"
 						>
 							{roleConfig.roleLabel}
 						</Badge>
 					)}
-					<ChevronDown className="hidden sm:block size-3.5 stroke-[1.5] text-muted-foreground" />
+					<ChevronDown className="hidden sm:block size-3.5 stroke-[1.5] text-muted-foreground transition-all duration-200 group-data-[state=open]:rotate-180 group-data-[state=open]:text-background" />
 				</button>
 			</DropdownMenuTrigger>
 

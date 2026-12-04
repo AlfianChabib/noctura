@@ -443,14 +443,10 @@ function AdminPrivacyDsrConsolePage() {
 			{/* Page Header */}
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div>
-					<div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-						<ShieldCheck className="h-3.5 w-3.5 text-primary" />
-						<span>UU PDP No. 27/2022 · PP No. 33/2026 · UU KUP 28:11</span>
-					</div>
 					<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
 						Privacy &amp; Data Subject Request (DSR) Console
 					</h1>
-					<p className="text-sm text-muted-foreground mt-1">
+					<p className="text-sm text-muted-foreground mt-1 max-w-xl">
 						Pemantauan antrean hak subjek data pelanggan dengan penghitung
 						mundur real-time 72 jam kalender, eskalasi H-24 jam, dan eksekusi
 						ekspor / pseudonimisasi terkontrol.

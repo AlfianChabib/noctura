@@ -186,6 +186,8 @@ test("Authenticated mounted state replaces Sign In link with role-appropriate Us
 
 	assert.ok(!customerHtml.includes('data-testid="header-sign-in-link"'));
 	assert.ok(customerHtml.includes('data-testid="header-user-menu-trigger"'));
+	assert.ok(customerHtml.includes("data-[state=open]:bg-foreground"));
+	assert.ok(customerHtml.includes("data-[state=open]:text-background"));
 	assert.ok(customerHtml.includes("NK"));
 	assert.ok(customerHtml.includes("Nadia Kusuma"));
 	assert.ok(!customerHtml.includes('data-testid="header-user-role-badge"'));
