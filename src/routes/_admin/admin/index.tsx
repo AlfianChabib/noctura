@@ -2,15 +2,16 @@ import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import {
 	AlertTriangle,
 	Boxes,
-	CheckCircle2,
 	Clock,
-	PackageCheck,
+	Headphones,
+	Package,
+	Plus,
 	ShieldAlert,
 	ShieldCheck,
-	Truck,
 	UserX,
 } from "lucide-react";
 import { useState } from "react";
+import { getUserDisplayName } from "@/components/catalog/storefront-user-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +21,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
-import { CATALOG_PRODUCTS } from "@/data/catalog";
 import {
 	useAdminDsrQueueQuery,
 	useAnonymizeByDsrMutation,
@@ -28,6 +28,10 @@ import {
 	useMaskExpiredOrdersMutation,
 	useUpdateAdminDsrStatusMutation,
 } from "@/lib/queries/privacy";
+import {
+	getRoleDisplayLabel,
+	getRoleNavigationConfig,
+} from "@/lib/role-navigation";
 import { toastActions } from "@/store/toast.store";
 
 export const Route = createFileRoute("/_admin/admin/")({
@@ -36,6 +40,10 @@ export const Route = createFileRoute("/_admin/admin/")({
 
 function AdminDashboardPage() {
 	const { user, role } = useRouteContext({ from: "/_admin" });
+	const roleConfig = getRoleNavigationConfig(role);
+	const staffAccessById = new Map(
+		roleConfig.staffLinks.map((item) => [item.id, item.access]),
+	);
 	const canMonitorDsr = role === "admin" || role === "cs_staff";
 	const dsrQueueQuery = useAdminDsrQueueQuery(
 		{ status: "active", page: 1, limit: 5 },
@@ -120,214 +128,87 @@ function AdminDashboardPage() {
 
 	return (
 		<div className="space-y-8">
-			{/* Top Bar */}
-			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-				<div>
-					<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
-						Operations & Logistics Dashboard
-					</h1>
-					<p className="text-sm text-muted-foreground mt-1">
-						Live system overview for atelier inventory, fulfillment, and
-						customer service operations.
-					</p>
+			{/* Operational Header & Quick Actions */}
+			<div className="space-y-4 border-b border-border pb-6">
+				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+					<div>
+						<h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+							Pusat Operasional Noctura
+						</h1>
+						<p className="text-sm text-muted-foreground mt-1">
+							Ringkasan operasional harian katalog produk, pemantauan stok
+							gudang, pemenuhan pesanan, dan layanan pelanggan.
+						</p>
+					</div>
+					<div className="flex flex-wrap items-center gap-3 sm:justify-end">
+						<div className="text-left sm:text-right">
+							<p className="text-xs font-medium text-foreground">
+								{getUserDisplayName(user)}
+							</p>
+							<p className="text-[11px] text-muted-foreground">{user.email}</p>
+						</div>
+						<Badge
+							variant="default"
+							className="text-xs uppercase tracking-wider font-mono"
+						>
+							{getRoleDisplayLabel(role)}
+						</Badge>
+					</div>
 				</div>
-				<div className="flex items-center gap-2">
-					<Badge
-						variant="outline"
-						className="text-xs uppercase tracking-widest font-mono"
-					>
-						Environment: Production Ready
-					</Badge>
-					<Badge
-						variant="default"
-						className="text-xs uppercase tracking-widest font-mono"
-					>
-						Role: {role}
-					</Badge>
+
+				<div className="flex flex-wrap items-center gap-2">
+					<span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground mr-1">
+						Aksi Cepat:
+					</span>
+					{staffAccessById.has("orders") && (
+						<Button asChild variant="outline" size="sm">
+							<Link to="/admin/orders" search={{ status: "paid" }}>
+								<Package className="h-3.5 w-3.5" />
+								<span>Pesanan Siap Kemas</span>
+							</Link>
+						</Button>
+					)}
+					{staffAccessById.has("inventory") && (
+						<Button asChild variant="outline" size="sm">
+							<Link to="/admin/inventory" search={{ stockStatus: "low_stock" }}>
+								<Boxes className="h-3.5 w-3.5" />
+								<span>Stok Menipis</span>
+							</Link>
+						</Button>
+					)}
+					{staffAccessById.get("returns") === "full" && (
+						<Button asChild variant="outline" size="sm">
+							<Link
+								to="/admin/returns"
+								search={{
+									tab:
+										role === "warehouse_staff"
+											? "item_shipped_back"
+											: "requested",
+								}}
+							>
+								<Headphones className="h-3.5 w-3.5" />
+								<span>Antrean Retur &amp; QC</span>
+							</Link>
+						</Button>
+					)}
+					{staffAccessById.get("products") === "full" && (
+						<Button asChild variant="outline" size="sm">
+							<Link to="/admin/products/new">
+								<Plus className="h-3.5 w-3.5" />
+								<span>Tambah Produk</span>
+							</Link>
+						</Button>
+					)}
+					{staffAccessById.has("privacy") && (
+						<Button asChild variant="outline" size="sm">
+							<Link to="/admin/privacy">
+								<ShieldCheck className="h-3.5 w-3.5" />
+								<span>Konsol Privasi DSR</span>
+							</Link>
+						</Button>
+					)}
 				</div>
-			</div>
-
-			{/* Metric Cards */}
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<Card className="rounded-none border-border">
-					<CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-						<CardTitle className="text-xs uppercase tracking-widest text-muted-foreground font-sans">
-							Active Catalog Items
-						</CardTitle>
-						<Boxes className="h-4 w-4 text-muted-foreground" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold font-mono">
-							{CATALOG_PRODUCTS.length} SKUs
-						</div>
-						<p className="text-xs text-muted-foreground mt-1">
-							Across 5 core categories
-						</p>
-					</CardContent>
-				</Card>
-
-				<Card className="rounded-none border-border">
-					<CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-						<CardTitle className="text-xs uppercase tracking-widest text-muted-foreground font-sans">
-							Fulfillment Queue
-						</CardTitle>
-						<Truck className="h-4 w-4 text-muted-foreground" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold font-mono">Ready</div>
-						<p className="text-xs text-muted-foreground mt-1">
-							Direct warehouse dispatch
-						</p>
-					</CardContent>
-				</Card>
-
-				<Card className="rounded-none border-border">
-					<CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-						<CardTitle className="text-xs uppercase tracking-widest text-muted-foreground font-sans">
-							Quality Control (QC)
-						</CardTitle>
-						<PackageCheck className="h-4 w-4 text-muted-foreground" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold font-mono">100% Passed</div>
-						<p className="text-xs text-muted-foreground mt-1">
-							Zero pending escalations
-						</p>
-					</CardContent>
-				</Card>
-
-				<Card className="rounded-none border-border">
-					<CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-						<CardTitle className="text-xs uppercase tracking-widest text-muted-foreground font-sans">
-							Auth & Guard Status
-						</CardTitle>
-						<ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-							Enforced
-						</div>
-						<p className="text-xs text-muted-foreground mt-1">
-							SSR & RPC layout protection
-						</p>
-					</CardContent>
-				</Card>
-			</div>
-
-			{/* Operational Role Access Matrix */}
-			<div className="grid gap-6 md:grid-cols-2">
-				<Card className="rounded-none border-border">
-					<CardHeader>
-						<CardTitle className="text-base uppercase tracking-wider font-sans">
-							Role Access Privileges
-						</CardTitle>
-						<CardDescription className="text-xs">
-							Current permissions granted to your active session:{" "}
-							<span className="font-semibold text-foreground">
-								{user.email}
-							</span>
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-3 font-sans text-xs">
-						<div className="flex items-center justify-between py-2 border-b border-border">
-							<span className="text-muted-foreground">
-								Catalog & Merchandising
-							</span>
-							<Badge
-								variant={
-									role === "admin" || role === "merchandiser"
-										? "default"
-										: "secondary"
-								}
-							>
-								{role === "admin" || role === "merchandiser"
-									? "Full Access"
-									: "Read-Only"}
-							</Badge>
-						</div>
-						<div className="flex items-center justify-between py-2 border-b border-border">
-							<span className="text-muted-foreground">
-								Order Shipments & Warehouse QC
-							</span>
-							<Badge
-								variant={
-									role === "admin" || role === "warehouse_staff"
-										? "default"
-										: "secondary"
-								}
-							>
-								{role === "admin" || role === "warehouse_staff"
-									? "Full Access"
-									: "Read-Only"}
-							</Badge>
-						</div>
-						<div className="flex items-center justify-between py-2 border-b border-border">
-							<span className="text-muted-foreground">
-								Customer Service & RMA Approvals
-							</span>
-							<Badge
-								variant={
-									role === "admin" || role === "cs_staff"
-										? "default"
-										: "secondary"
-								}
-							>
-								{role === "admin" || role === "cs_staff"
-									? "Full Access"
-									: "Read-Only"}
-							</Badge>
-						</div>
-						<div className="flex items-center justify-between py-2">
-							<span className="text-muted-foreground">
-								User Management & System Settings
-							</span>
-							<Badge variant={role === "admin" ? "default" : "secondary"}>
-								{role === "admin" ? "Admin Only" : "Restricted"}
-							</Badge>
-						</div>
-					</CardContent>
-				</Card>
-
-				<Card className="rounded-none border-border">
-					<CardHeader>
-						<CardTitle className="text-base uppercase tracking-wider font-sans">
-							System Infrastructure
-						</CardTitle>
-						<CardDescription className="text-xs">
-							Underlying TanStack Start, Database, and Auth status.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-3 text-xs">
-						<div className="flex items-center gap-2 text-muted-foreground">
-							<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-							<span>
-								QueryClient instantiated per SSR request (No cache leaks)
-							</span>
-						</div>
-						<div className="flex items-center gap-2 text-muted-foreground">
-							<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-							<span>
-								Pathless layout guards:{" "}
-								<code className="font-mono">/_authenticated</code> and{" "}
-								<code className="font-mono">/_admin</code>
-							</span>
-						</div>
-						<div className="flex items-center gap-2 text-muted-foreground">
-							<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-							<span>
-								RPC server function:{" "}
-								<code className="font-mono">getSessionFn()</code> via Better
-								Auth
-							</span>
-						</div>
-						<div className="flex items-center gap-2 text-muted-foreground">
-							<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-							<span>
-								Database ORM: Drizzle ORM + Neon PostgreSQL Serverless
-							</span>
-						</div>
-					</CardContent>
-				</Card>
 			</div>
 
 			{canMonitorDsr && (

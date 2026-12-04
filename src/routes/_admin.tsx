@@ -23,7 +23,7 @@ import {
 	SheetDescription,
 	SheetTitle,
 } from "@/components/ui/sheet";
-import { isStaffRole, STAFF_ROLES } from "@/lib/auth-access";
+import { isStaffRole } from "@/lib/auth-access";
 import { authClient } from "@/lib/auth-client";
 import { cartKeys } from "@/lib/queries/cart";
 import { wishlistKeys } from "@/lib/queries/wishlist";
@@ -295,11 +295,9 @@ function AdminLayout() {
 			<footer className="border-t border-border py-6 text-center text-xs text-muted-foreground print:hidden">
 				<div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
 					<p className="font-mono text-[11px] tracking-widest uppercase">
-						NOCTURA STAFF PORTAL • ROLE ENFORCED: [{STAFF_ROLES.join(", ")}]
+						NOCTURA ATELIER • PORTAL OPERASIONAL STAF
 					</p>
-					<p className="text-[11px]">
-						TanStack Start Layout &amp; Auth Guards Active
-					</p>
+					<p className="text-[11px]">Peran Aktif: {roleConfig.roleLabel}</p>
 				</div>
 			</footer>
 		</div>
