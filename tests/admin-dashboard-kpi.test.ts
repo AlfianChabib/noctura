@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import {
 	formatDsrKpiSubtitle,
 	formatDsrRemainingLabel,
+	formatDsrRequestTypeLabel,
+	formatDsrStatusLabel,
 	formatInventoryKpiSubtitle,
 	formatOrdersProcessingSubtitle,
 	formatReturnsKpiSubtitle,
@@ -12,6 +16,10 @@ import {
 	getReturnsTargetTab,
 	selectPriorityStockAlerts,
 } from "@/lib/admin/dashboard-kpi";
+import {
+	getRoleDisplayLabel,
+	getRoleNavigationConfig,
+} from "@/lib/role-navigation";
 
 test("TASK-802: RBAC query gating prevents HTTP 403 across all staff roles", () => {
 	assert.deepEqual(getDashboardKpiAccess("admin"), {
@@ -139,4 +147,73 @@ test("TASK-803: formatDsrRemainingLabel formats healthy, warning, and breached S
 	assert.equal(formatDsrRemainingLabel(12.5, "warning_24h"), "Sisa 12.5 jam");
 	assert.equal(formatDsrRemainingLabel(-4, "breached"), "Lewat 4 jam");
 	assert.equal(formatDsrRemainingLabel(0, "breached"), "SLA Terlewati");
+});
+
+test("TASK-804: DSR request type and status labels map to business operational Indonesian", () => {
+	assert.equal(formatDsrRequestTypeLabel("erasure"), "Penghapusan Data");
+	assert.equal(formatDsrRequestTypeLabel("portability"), "Portabilitas Data");
+	assert.equal(formatDsrStatusLabel("submitted"), "Diajukan");
+	assert.equal(formatDsrStatusLabel("in_progress"), "Diproses DPO");
+});
+
+test("TASK-804: Admin dashboard and layout contain zero legacy technical or developer strings", () => {
+	const indexSource = readFileSync(
+		resolve(process.cwd(), "src/routes/_admin/admin/index.tsx"),
+		"utf8",
+	);
+	const layoutSource = readFileSync(
+		resolve(process.cwd(), "src/routes/_admin.tsx"),
+		"utf8",
+	);
+
+	const forbiddenIndexTokens = [
+		"@/data/catalog",
+		"CATALOG_PRODUCTS",
+		"QueryClient",
+		"/_authenticated",
+		"getSessionFn",
+		"Drizzle ORM",
+		"Neon",
+		"Environment: Production Ready",
+		"Auth & Guard Status",
+		"System Infrastructure",
+		"Role Access Privileges",
+		"useAnonymizeByDsrMutation",
+		"useMaskExpiredOrdersMutation",
+		"useCheckDsrEscalationsMutation",
+		"useUpdateAdminDsrStatusMutation",
+		"confirmAnonymizeId",
+	];
+	for (const token of forbiddenIndexTokens) {
+		assert.equal(
+			indexSource.includes(token),
+			false,
+			`Unexpected legacy token in admin/index.tsx: ${token}`,
+		);
+	}
+
+	assert.equal(
+		layoutSource.includes("TanStack Start Layout & Auth Guards Active"),
+		false,
+	);
+});
+
+test("TASK-804: Role labels and navigation access match dashboard RBAC matrix", () => {
+	assert.equal(getRoleDisplayLabel("admin"), "Super Admin");
+	assert.equal(getRoleDisplayLabel("warehouse_staff"), "Warehouse Staff");
+	assert.equal(getRoleDisplayLabel("cs_staff"), "CS Staff");
+	assert.equal(getRoleDisplayLabel("merchandiser"), "Merchandiser");
+
+	const merchNav = getRoleNavigationConfig("merchandiser").staffLinks;
+	assert.equal(
+		merchNav.some((item) => item.id === "privacy" || item.id === "users"),
+		false,
+	);
+	assert.equal(merchNav.find((item) => item.id === "returns")?.access, "read");
+
+	const warehouseNav = getRoleNavigationConfig("warehouse_staff").staffLinks;
+	assert.equal(
+		warehouseNav.some((item) => item.id === "privacy" || item.id === "users"),
+		false,
+	);
 });

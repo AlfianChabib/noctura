@@ -32,6 +32,8 @@ import {
 import {
 	formatDsrKpiSubtitle,
 	formatDsrRemainingLabel,
+	formatDsrRequestTypeLabel,
+	formatDsrStatusLabel,
 	formatInventoryKpiSubtitle,
 	formatOrdersProcessingSubtitle,
 	formatReturnsKpiSubtitle,
@@ -315,10 +317,7 @@ function AdminDashboardPage() {
 							<Link
 								to="/admin/returns"
 								search={{
-									tab:
-										role === "warehouse_staff"
-											? "item_shipped_back"
-											: "requested",
+									tab: returnsTargetTab,
 								}}
 							>
 								<Headphones className="h-3.5 w-3.5" />
@@ -385,7 +384,7 @@ function AdminDashboardPage() {
 						<div className="space-y-2.5">
 							<p className="text-xs text-muted-foreground">
 								{ordersPackingCount > 0
-									? `Tidak ada pesanan baru berstatus Paid. Saat ini ada ${ordersPackingCount} pesanan sedang dikemas.`
+									? `Tidak ada pesanan baru menunggu dikemas. Saat ini ada ${ordersPackingCount} pesanan sedang dikemas.`
 									: "Antrean kemas bersih. Semua pesanan lunas telah diproses."}
 							</p>
 							<Button
@@ -701,14 +700,13 @@ function AdminDashboardPage() {
 											>
 												<div className="min-w-0 space-y-0.5">
 													<p className="text-xs font-medium text-foreground truncate">
-														{ticket.requestType
-															.replace(/_/g, " ")
-															.toUpperCase()}{" "}
-														·{" "}
-														{ticket.userEmail ?? ticket.userId ?? "Anonymized"}
+														{formatDsrRequestTypeLabel(ticket.requestType)} ·{" "}
+														{ticket.userEmail ??
+															ticket.userId ??
+															"Akun Teranonimkan"}
 													</p>
 													<p className="text-[11px] text-muted-foreground">
-														Status: {ticket.status}
+														Status: {formatDsrStatusLabel(ticket.status)}
 													</p>
 												</div>
 												<Badge

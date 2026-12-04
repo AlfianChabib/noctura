@@ -1,5 +1,9 @@
 import type { Role } from "@/lib/auth-access";
-import type { DsrSlaState } from "@/shared/schemas/privacy";
+import type {
+	DsrRequestType,
+	DsrSlaState,
+	DsrStatus,
+} from "@/shared/schemas/privacy";
 import { LOW_STOCK_THRESHOLD } from "@/shared/utils/stock";
 
 export type KpiTone = "neutral" | "info" | "warning" | "danger";
@@ -105,4 +109,35 @@ export function formatDsrRemainingLabel(
 		return overdueHours > 0 ? `Lewat ${overdueHours} jam` : "SLA Terlewati";
 	}
 	return `Sisa ${remainingHours} jam`;
+}
+
+const DSR_REQUEST_TYPE_LABELS: Record<DsrRequestType, string> = {
+	access: "Akses Data",
+	rectification: "Koreksi Data",
+	erasure: "Penghapusan Data",
+	withdraw_consent: "Cabut Persetujuan",
+	restriction: "Pembatasan Data",
+	portability: "Portabilitas Data",
+};
+
+const DSR_STATUS_LABELS: Record<DsrStatus, string> = {
+	submitted: "Diajukan",
+	verifying: "Verifikasi",
+	in_progress: "Diproses DPO",
+	completed: "Selesai",
+	rejected: "Ditolak",
+};
+
+export function formatDsrRequestTypeLabel(requestType: string): string {
+	if (requestType in DSR_REQUEST_TYPE_LABELS) {
+		return DSR_REQUEST_TYPE_LABELS[requestType as DsrRequestType];
+	}
+	return requestType.replace(/_/g, " ");
+}
+
+export function formatDsrStatusLabel(status: string): string {
+	if (status in DSR_STATUS_LABELS) {
+		return DSR_STATUS_LABELS[status as DsrStatus];
+	}
+	return status.replace(/_/g, " ");
 }
