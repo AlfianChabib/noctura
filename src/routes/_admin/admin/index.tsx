@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import {
-	AlertTriangle,
 	ArrowUpRight,
 	Boxes,
 	Clock,
@@ -10,14 +9,17 @@ import {
 	Package,
 	Plus,
 	RefreshCw,
-	ShieldAlert,
 	ShieldCheck,
 	Store,
 	Truck,
-	UserX,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { getUserDisplayName } from "@/components/catalog/storefront-user-menu";
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import {
+	getRmaRequestTypeLabel,
+	RmaStatusBadge,
+} from "@/components/orders/rma-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +31,7 @@ import {
 } from "@/components/ui/card";
 import {
 	formatDsrKpiSubtitle,
+	formatDsrRemainingLabel,
 	formatInventoryKpiSubtitle,
 	formatOrdersProcessingSubtitle,
 	formatReturnsKpiSubtitle,
@@ -37,24 +40,20 @@ import {
 	getInventoryKpiTone,
 	getReturnsTargetTab,
 	type KpiTone,
+	selectPriorityStockAlerts,
 } from "@/lib/admin/dashboard-kpi";
+import { formatIdr } from "@/lib/format";
 import { adminProductsQueryOptions } from "@/lib/queries/admin-catalog";
 import { adminInventoryQueryOptions } from "@/lib/queries/admin-inventory";
 import { adminOrdersQueryOptions } from "@/lib/queries/admin-orders";
 import { adminReturnsQueryOptions } from "@/lib/queries/admin-refunds";
-import {
-	useAdminDsrQueueQuery,
-	useAnonymizeByDsrMutation,
-	useCheckDsrEscalationsMutation,
-	useMaskExpiredOrdersMutation,
-	useUpdateAdminDsrStatusMutation,
-} from "@/lib/queries/privacy";
+import { useAdminDsrQueueQuery } from "@/lib/queries/privacy";
 import {
 	getRoleDisplayLabel,
 	getRoleNavigationConfig,
 } from "@/lib/role-navigation";
 import { cn } from "@/lib/utils";
-import { toastActions } from "@/store/toast.store";
+import { getStockAvailabilityStatus } from "@/shared/utils/stock";
 
 export const Route = createFileRoute("/_admin/admin/")({
 	component: AdminDashboardPage,
@@ -69,6 +68,7 @@ function AdminDashboardPage() {
 	);
 	const kpiAccess = getDashboardKpiAccess(activeRole);
 	const canMonitorDsr = kpiAccess.canMonitorDsr;
+	const returnsTargetTab = getReturnsTargetTab(activeRole);
 
 	const ordersQuery = useQuery({
 		...adminOrdersQueryOptions({
@@ -80,11 +80,21 @@ function AdminDashboardPage() {
 		}),
 		enabled: kpiAccess.canReadOrders,
 	});
+	const paidOrdersQuery = useQuery({
+		...adminOrdersQueryOptions({
+			search: undefined,
+			status: "paid",
+			page: 1,
+			limit: 5,
+			sort: "paid_asc",
+		}),
+		enabled: kpiAccess.canReadOrders,
+	});
 	const inventoryQuery = useQuery({
 		...adminInventoryQueryOptions({
 			page: 1,
 			limit: 5,
-			stockStatus: "low_stock",
+			stockStatus: "all",
 			sort: "available_asc",
 		}),
 		enabled: kpiAccess.canReadInventory,
@@ -96,6 +106,16 @@ function AdminDashboardPage() {
 			page: 1,
 			limit: 5,
 			sort: "created_desc",
+		}),
+		enabled: kpiAccess.canReadReturns,
+	});
+	const returnsQueueQuery = useQuery({
+		...adminReturnsQueryOptions({
+			search: undefined,
+			tab: returnsTargetTab,
+			page: 1,
+			limit: 5,
+			sort: "created_asc",
 		}),
 		enabled: kpiAccess.canReadReturns,
 	});
@@ -112,82 +132,6 @@ function AdminDashboardPage() {
 		}),
 		enabled: kpiAccess.canReadPublishedProducts,
 	});
-	const escalationMutation = useCheckDsrEscalationsMutation();
-	const updateDsrMutation = useUpdateAdminDsrStatusMutation();
-	const anonymizeByDsrMutation = useAnonymizeByDsrMutation();
-	const maskExpiredOrdersMutation = useMaskExpiredOrdersMutation();
-	const [confirmAnonymizeId, setConfirmAnonymizeId] = useState<string | null>(
-		null,
-	);
-
-	const handleRunEscalationSweep = async () => {
-		try {
-			const res = await escalationMutation.mutateAsync();
-			toastActions.success(
-				"Pemeriksaan SLA H-24 Jam Selesai",
-				`${res.eligibleCount} tiket dalam jendela eskalasi (${res.escalatedCount} notifikasi dikirim).`,
-			);
-		} catch (err) {
-			toastActions.error(
-				"Gagal Memeriksa Eskalasi DSR",
-				err instanceof Error ? err.message : "Terjadi kesalahan.",
-			);
-		}
-	};
-
-	const handleRunMaskExpiredSweep = async () => {
-		try {
-			const res = await maskExpiredOrdersMutation.mutateAsync({
-				dryRun: false,
-			});
-			toastActions.success(
-				"Masking Pesanan Pasca-H+7 Selesai",
-				`${res.maskedCount} dari ${res.scannedCount} pesanan unlinked telah di-masking.`,
-			);
-		} catch (err) {
-			toastActions.error(
-				"Gagal Masking Pesanan Historis",
-				err instanceof Error ? err.message : "Terjadi kesalahan.",
-			);
-		}
-	};
-
-	const handleUpdateDsrStatus = async (
-		dsrId: string,
-		status: "in_progress" | "completed" | "rejected",
-	) => {
-		try {
-			await updateDsrMutation.mutateAsync({
-				dsrId,
-				payload: { status },
-			});
-			toastActions.success(
-				"Status Tiket DSR Diperbarui",
-				`Tiket berhasil diubah ke status ${status}.`,
-			);
-		} catch (err) {
-			toastActions.error(
-				"Gagal Memperbarui Status DSR",
-				err instanceof Error ? err.message : "Terjadi kesalahan.",
-			);
-		}
-	};
-
-	const handleConfirmAnonymize = async (dsrId: string) => {
-		try {
-			const res = await anonymizeByDsrMutation.mutateAsync({ dsrId });
-			setConfirmAnonymizeId(null);
-			toastActions.success(
-				"Anonimisasi Akun Selesai (UU PDP & UU KUP)",
-				`Akun dipseudonimisasi ke ${res.anonymizedEmail}. ${res.audit.unlinkedOrdersCount} pesanan diputus tautan (${res.audit.maskedOrdersCount} di-masking pasca-H+7).`,
-			);
-		} catch (err) {
-			toastActions.error(
-				"Gagal Mengeksekusi Anonimisasi Akun",
-				err instanceof Error ? err.message : "Terjadi kesalahan.",
-			);
-		}
-	};
 
 	const ordersPaidCount = ordersQuery.data?.tabCounts.paid ?? 0;
 	const ordersPackingCount = ordersQuery.data?.tabCounts.packing ?? 0;
@@ -203,6 +147,13 @@ function AdminDashboardPage() {
 		returnsQuery.data?.tabCounts.item_shipped_back ?? 0;
 
 	const dsrSummary = dsrQueueQuery.data?.summary;
+	const paidOrders = paidOrdersQuery.data?.items ?? [];
+	const priorityStockAlerts = selectPriorityStockAlerts(
+		inventoryQuery.data?.items ?? [],
+		5,
+	);
+	const actionableReturns = returnsQueueQuery.data?.items ?? [];
+	const urgentDsrTickets = dsrQueueQuery.data?.items.slice(0, 3) ?? [];
 
 	const kpiCards: KpiCardConfig[] = [
 		{
@@ -408,221 +359,386 @@ function AdminDashboardPage() {
 				</div>
 			</section>
 
-			{canMonitorDsr && (
-				<Card className="rounded-none border-border">
-					<CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-						<div>
-							<CardTitle className="text-base uppercase tracking-wider font-sans">
-								Antrean Hak Subjek Data (SLA 72 Jam Kalender)
-							</CardTitle>
-							<CardDescription className="text-xs">
-								Pemantauan tiket DSR aktif &amp; peringatan eskalasi H-24 jam
-							</CardDescription>
-						</div>
-						<div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+			{/* Actionable Work Queues */}
+			<section
+				aria-label="Antrean Prioritas Harian"
+				className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+			>
+				{/* Panel 1: Orders Awaiting Packing */}
+				<WorkQueueCard
+					title="Pesanan Perlu Dikemas"
+					description="Maks. 5 pesanan lunas terlama yang menunggu pengemasan gudang."
+					headerAction={
+						<Button asChild variant="outline" size="sm" className="h-8 px-3">
+							<Link to="/admin/orders" search={{ status: "paid" }}>
+								<span>Lihat Semua</span>
+								<ArrowUpRight className="h-3.5 w-3.5" />
+							</Link>
+						</Button>
+					}
+					isLoading={paidOrdersQuery.isLoading}
+					isError={paidOrdersQuery.isError}
+					errorMessage="Gagal memuat antrean pesanan siap kemas."
+					onRetry={() => void paidOrdersQuery.refetch()}
+					isEmpty={paidOrders.length === 0}
+					emptyState={
+						<div className="space-y-2.5">
+							<p className="text-xs text-muted-foreground">
+								{ordersPackingCount > 0
+									? `Tidak ada pesanan baru berstatus Paid. Saat ini ada ${ordersPackingCount} pesanan sedang dikemas.`
+									: "Antrean kemas bersih. Semua pesanan lunas telah diproses."}
+							</p>
 							<Button
 								asChild
 								variant="outline"
 								size="sm"
-								className="rounded-none text-xs uppercase tracking-wider"
+								className="h-8 px-3 text-xs"
 							>
-								<Link to="/admin/privacy">
-									<ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
-									<span>Buka Konsol DSR Lengkap</span>
+								<Link
+									to="/admin/orders"
+									search={{
+										status: ordersPackingCount > 0 ? "packing" : "all",
+									}}
+								>
+									<span>
+										{ordersPackingCount > 0
+											? "Lihat Pesanan Packing"
+											: "Buka Daftar Pesanan"}
+									</span>
 								</Link>
 							</Button>
-							{role === "admin" && (
-								<>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={maskExpiredOrdersMutation.isPending}
-										onClick={() => void handleRunMaskExpiredSweep()}
-										className="rounded-none text-xs uppercase tracking-wider"
-									>
-										<ShieldAlert className="h-3.5 w-3.5 mr-1.5" />
-										<span>Masking Order Pasca-H+7</span>
-									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={escalationMutation.isPending}
-										onClick={() => void handleRunEscalationSweep()}
-										className="rounded-none text-xs uppercase tracking-wider"
-									>
-										<AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
-										<span>Cek Eskalasi H-24j</span>
-									</Button>
-								</>
-							)}
 						</div>
-					</CardHeader>
-					<CardContent className="space-y-4 text-xs">
-						{dsrQueueQuery.isLoading ? (
-							<p className="text-muted-foreground">Memuat antrean DSR...</p>
-						) : dsrQueueQuery.data ? (
-							<>
-								<div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-									<div className="border border-border p-3">
-										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+					}
+				>
+					<div className="border border-border divide-y divide-border">
+						{paidOrders.map((order) => (
+							<div
+								key={order.id}
+								className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+							>
+								<div className="min-w-0 space-y-0.5">
+									<div className="flex flex-wrap items-center gap-2">
+										<span className="font-mono text-xs font-medium text-foreground">
+											{order.orderNumber}
+										</span>
+										<span className="text-xs text-muted-foreground truncate">
+											{order.customerName}
+										</span>
+									</div>
+									<p className="text-[11px] text-muted-foreground tabular-nums">
+										{order.totalUnits} unit · {formatIdr(order.grandTotalIdr)}
+									</p>
+								</div>
+								<div className="flex items-center gap-2 shrink-0">
+									<OrderStatusBadge orderStatus={order.orderStatus} size="sm" />
+									<Button
+										asChild
+										variant="outline"
+										size="sm"
+										className="h-7 px-2.5 text-[11px]"
+									>
+										<Link to="/admin/orders/$id" params={{ id: order.id }}>
+											Detail
+										</Link>
+									</Button>
+								</div>
+							</div>
+						))}
+					</div>
+				</WorkQueueCard>
+
+				{/* Panel 2: Out-of-Stock & Low-Stock SKU Alerts */}
+				<WorkQueueCard
+					title="Peringatan Stok Habis & Menipis"
+					description="Maks. 5 SKU prioritas dengan stok siap jual terkecil (< 5 unit)."
+					headerAction={
+						<Button asChild variant="outline" size="sm" className="h-8 px-3">
+							<Link to="/admin/inventory" search={{ stockStatus: "low_stock" }}>
+								<span>Lihat Semua</span>
+								<ArrowUpRight className="h-3.5 w-3.5" />
+							</Link>
+						</Button>
+					}
+					isLoading={inventoryQuery.isLoading}
+					isError={inventoryQuery.isError}
+					errorMessage="Gagal memuat peringatan stok SKU."
+					onRetry={() => void inventoryQuery.refetch()}
+					isEmpty={priorityStockAlerts.length === 0}
+					emptyState={
+						<p className="text-xs text-muted-foreground">
+							Seluruh stok varian berada pada batas aman (≥ 5 unit siap jual).
+						</p>
+					}
+				>
+					<div className="border border-border divide-y divide-border">
+						{priorityStockAlerts.map((item) => {
+							const isOutOfStock =
+								getStockAvailabilityStatus(item.availableQuantity) ===
+								"out_of_stock";
+							return (
+								<div
+									key={item.id}
+									className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+								>
+									<div className="min-w-0 space-y-0.5">
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="font-mono text-xs font-medium text-foreground">
+												{item.sku}
+											</span>
+											<span className="text-xs text-foreground truncate">
+												{item.productName}
+											</span>
+										</div>
+										<p className="text-[11px] text-muted-foreground tabular-nums">
+											{item.colorName} · {item.sizeLabel} · Tersedia:{" "}
+											{item.availableQuantity} · Reservasi:{" "}
+											{item.reservedQuantity}
+										</p>
+									</div>
+									<div className="flex items-center gap-2 shrink-0">
+										<Badge
+											variant={isOutOfStock ? "danger" : "warning"}
+											size="sm"
+										>
+											{isOutOfStock ? "Habis" : "Menipis"}
+										</Badge>
+										<Button
+											asChild
+											variant="outline"
+											size="sm"
+											className="h-7 px-2.5 text-[11px]"
+										>
+											<Link
+												to="/admin/inventory"
+												search={{
+													stockStatus: isOutOfStock
+														? "out_of_stock"
+														: "low_stock",
+													search: item.sku,
+												}}
+											>
+												Kelola Stok
+											</Link>
+										</Button>
+									</div>
+								</div>
+							);
+						})}
+					</div>
+				</WorkQueueCard>
+
+				{/* Panel 3a: Active RMA Tickets (admin, cs_staff, warehouse_staff) */}
+				{kpiAccess.canReadReturns && (
+					<WorkQueueCard
+						className={!canMonitorDsr ? "lg:col-span-2" : undefined}
+						title={
+							activeRole === "warehouse_staff"
+								? "Antrean RMA Siap QC Gudang"
+								: "Antrean Tiket RMA Aktif"
+						}
+						description={
+							activeRole === "warehouse_staff"
+								? "Maks. 5 paket retur yang telah tiba dan siap diperiksa tim gudang."
+								: "Maks. 5 pengajuan retur terlama yang menunggu review tim CS."
+						}
+						headerAction={
+							<Button asChild variant="outline" size="sm" className="h-8 px-3">
+								<Link to="/admin/returns" search={{ tab: returnsTargetTab }}>
+									<span>Lihat Semua</span>
+									<ArrowUpRight className="h-3.5 w-3.5" />
+								</Link>
+							</Button>
+						}
+						isLoading={returnsQueueQuery.isLoading}
+						isError={returnsQueueQuery.isError}
+						errorMessage="Gagal memuat antrean tiket RMA."
+						onRetry={() => void returnsQueueQuery.refetch()}
+						isEmpty={actionableReturns.length === 0}
+						emptyState={
+							<div className="space-y-2.5">
+								<p className="text-xs text-muted-foreground">
+									{activeRole === "admin" && returnsShippedBackCount > 0
+										? `Tidak ada tiket menunggu review CS. Terdapat ${returnsShippedBackCount} paket retur siap QC gudang.`
+										: activeRole === "warehouse_staff"
+											? "Antrean QC gudang bersih. Belum ada paket retur yang tiba untuk diperiksa."
+											: "Antrean review retur CS bersih. Tidak ada pengajuan menunggu."}
+								</p>
+								{activeRole === "admin" && returnsShippedBackCount > 0 && (
+									<Button
+										asChild
+										variant="outline"
+										size="sm"
+										className="h-8 px-3 text-xs"
+									>
+										<Link
+											to="/admin/returns"
+											search={{ tab: "item_shipped_back" }}
+										>
+											<span>Lihat Antrean QC Gudang</span>
+										</Link>
+									</Button>
+								)}
+							</div>
+						}
+					>
+						<div className="border border-border divide-y divide-border">
+							{actionableReturns.map((ticket) => (
+								<div
+									key={ticket.id}
+									className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+								>
+									<div className="min-w-0 space-y-0.5">
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="font-mono text-xs font-medium text-foreground">
+												{ticket.rmaNumber}
+											</span>
+											<span className="text-xs text-muted-foreground truncate">
+												{ticket.orderNumber ?? "—"} ·{" "}
+												{getRmaRequestTypeLabel(ticket.requestType)}
+											</span>
+										</div>
+										<p className="text-[11px] text-muted-foreground truncate">
+											{ticket.orderItem
+												? `${ticket.orderItem.productNameSnapshot} (${ticket.orderItem.colorSnapshot} · ${ticket.orderItem.sizeSnapshot})`
+												: "Detail item pengajuan retur"}
+										</p>
+									</div>
+									<div className="flex items-center gap-2 shrink-0">
+										<RmaStatusBadge
+											status={ticket.status}
+											className="px-1.5 py-0.5 text-[10px]"
+										/>
+										<Button
+											asChild
+											variant="outline"
+											size="sm"
+											className="h-7 px-2.5 text-[11px]"
+										>
+											<Link to="/admin/returns/$id" params={{ id: ticket.id }}>
+												Detail
+											</Link>
+										</Button>
+									</div>
+								</div>
+							))}
+						</div>
+					</WorkQueueCard>
+				)}
+
+				{/* Panel 3b: UU PDP 72-Hour SLA Summary (admin & cs_staff) */}
+				{canMonitorDsr && (
+					<WorkQueueCard
+						title="Ringkasan SLA Privasi UU PDP (72 Jam)"
+						description="Pantauan ringkas tiket DSR aktif dan batas waktu penyelesaian."
+						headerAction={
+							<Button asChild variant="outline" size="sm" className="h-8 px-3">
+								<Link to="/admin/privacy">
+									<ShieldCheck className="h-3.5 w-3.5" />
+									<span>Buka Konsol DSR</span>
+								</Link>
+							</Button>
+						}
+						isLoading={dsrQueueQuery.isLoading}
+						isError={dsrQueueQuery.isError}
+						errorMessage="Gagal memuat ringkasan SLA DSR UU PDP."
+						onRetry={() => void dsrQueueQuery.refetch()}
+					>
+						{dsrSummary && (
+							<div className="space-y-3">
+								<div className="grid grid-cols-3 divide-x divide-border border border-border bg-muted/20">
+									<div className="p-3">
+										<p className="text-[11px] uppercase tracking-wider text-muted-foreground">
 											Aktif
 										</p>
-										<p className="font-mono text-lg font-semibold mt-1">
-											{dsrQueueQuery.data.summary.totalActive}
+										<p className="font-mono tabular-nums text-lg font-semibold mt-0.5 text-foreground">
+											{dsrSummary.totalActive}
 										</p>
 									</div>
-									<div className="border border-border p-3">
-										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-											Aman (&gt;24j)
+									<div className="p-3">
+										<p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+											Urgent H-24j
 										</p>
-										<p className="font-mono text-lg font-semibold mt-1">
-											{dsrQueueQuery.data.summary.healthyCount}
+										<p
+											className={cn(
+												"font-mono tabular-nums text-lg font-semibold mt-0.5",
+												dsrSummary.warning24hCount > 0
+													? "text-amber-700 dark:text-amber-400"
+													: "text-foreground",
+											)}
+										>
+											{dsrSummary.warning24hCount}
 										</p>
 									</div>
-									<div className="border border-amber-500/40 bg-amber-500/5 p-3">
-										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-											Urgent (H-24j)
-										</p>
-										<p className="font-mono text-lg font-semibold mt-1 text-amber-600 dark:text-amber-400">
-											{dsrQueueQuery.data.summary.warning24hCount}
-										</p>
-									</div>
-									<div className="border border-destructive/40 bg-destructive/5 p-3">
-										<p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+									<div className="p-3">
+										<p className="text-[11px] uppercase tracking-wider text-muted-foreground">
 											SLA Terlewati
 										</p>
-										<p className="font-mono text-lg font-semibold mt-1 text-destructive">
-											{dsrQueueQuery.data.summary.breachedCount}
+										<p
+											className={cn(
+												"font-mono tabular-nums text-lg font-semibold mt-0.5",
+												dsrSummary.breachedCount > 0
+													? "text-destructive"
+													: "text-foreground",
+											)}
+										>
+											{dsrSummary.breachedCount}
 										</p>
 									</div>
 								</div>
 
-								{dsrQueueQuery.data.items.length === 0 ? (
-									<p className="text-muted-foreground border border-dashed border-border p-4 text-center">
-										Tidak ada tiket DSR aktif dalam antrean saat ini.
-									</p>
+								{urgentDsrTickets.length === 0 ? (
+									<div className="border border-dashed border-border p-4 text-center">
+										<p className="text-xs text-muted-foreground">
+											Tidak ada tiket DSR aktif dalam antrean saat ini.
+										</p>
+									</div>
 								) : (
 									<div className="border border-border divide-y divide-border">
-										{dsrQueueQuery.data.items.map((ticket) => (
+										{urgentDsrTickets.map((ticket) => (
 											<div
 												key={ticket.id}
-												className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+												className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
 											>
-												<div className="space-y-0.5">
-													<p className="font-medium text-foreground">
-														{ticket.requestType.toUpperCase()} ·{" "}
+												<div className="min-w-0 space-y-0.5">
+													<p className="text-xs font-medium text-foreground truncate">
+														{ticket.requestType
+															.replace(/_/g, " ")
+															.toUpperCase()}{" "}
+														·{" "}
 														{ticket.userEmail ?? ticket.userId ?? "Anonymized"}
 													</p>
-													<p className="font-mono text-[10px] text-muted-foreground">
-														Status: {ticket.status} · Batas:{" "}
-														{new Date(ticket.deadlineAt).toLocaleString(
-															"id-ID",
-														)}
+													<p className="text-[11px] text-muted-foreground">
+														Status: {ticket.status}
 													</p>
 												</div>
-												<div className="flex flex-wrap items-center gap-2">
-													<Badge
-														variant={
-															ticket.slaState === "breached"
-																? "danger"
-																: ticket.slaState === "warning_24h"
-																	? "warning"
-																	: "outline"
-														}
-														className="font-mono text-[10px] uppercase gap-1"
-													>
-														<Clock className="h-3 w-3" />
-														<span>Sisa {ticket.remainingHours} jam</span>
-													</Badge>
-
-													{ticket.status === "submitted" && (
-														<Button
-															type="button"
-															variant="outline"
-															size="sm"
-															disabled={updateDsrMutation.isPending}
-															onClick={() =>
-																void handleUpdateDsrStatus(
-																	ticket.id,
-																	"in_progress",
-																)
-															}
-															className="rounded-none h-7 text-[10px] uppercase tracking-wider"
-														>
-															Proses
-														</Button>
-													)}
-
-													{ticket.requestType !== "erasure" && (
-														<Button
-															type="button"
-															variant="outline"
-															size="sm"
-															disabled={updateDsrMutation.isPending}
-															onClick={() =>
-																void handleUpdateDsrStatus(
-																	ticket.id,
-																	"completed",
-																)
-															}
-															className="rounded-none h-7 text-[10px] uppercase tracking-wider"
-														>
-															Selesaikan
-														</Button>
-													)}
-
-													{role === "admin" &&
-														ticket.requestType === "erasure" &&
-														ticket.userId &&
-														(confirmAnonymizeId === ticket.id ? (
-															<div className="flex items-center gap-1.5">
-																<Button
-																	type="button"
-																	variant="outline"
-																	size="sm"
-																	disabled={anonymizeByDsrMutation.isPending}
-																	onClick={() =>
-																		void handleConfirmAnonymize(ticket.id)
-																	}
-																	className="rounded-none h-7 text-[10px] uppercase tracking-wider border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90"
-																>
-																	<UserX className="h-3 w-3 mr-1" />
-																	<span>Konfirmasi Anonimisasi</span>
-																</Button>
-																<Button
-																	type="button"
-																	variant="ghost"
-																	size="sm"
-																	onClick={() => setConfirmAnonymizeId(null)}
-																	className="rounded-none h-7 text-[10px] uppercase tracking-wider"
-																>
-																	Batal
-																</Button>
-															</div>
-														) : (
-															<Button
-																type="button"
-																variant="outline"
-																size="sm"
-																onClick={() => setConfirmAnonymizeId(ticket.id)}
-																className="rounded-none h-7 text-[10px] uppercase tracking-wider border-destructive/50 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-															>
-																<UserX className="h-3 w-3 mr-1" />
-																<span>Anonimkan Akun</span>
-															</Button>
-														))}
-												</div>
+												<Badge
+													variant={
+														ticket.slaState === "breached"
+															? "danger"
+															: ticket.slaState === "warning_24h"
+																? "warning"
+																: "outline"
+													}
+													size="sm"
+													className="font-mono tabular-nums gap-1 shrink-0 self-start sm:self-auto"
+												>
+													<Clock className="h-3 w-3 shrink-0" />
+													<span>
+														{formatDsrRemainingLabel(
+															ticket.remainingHours,
+															ticket.slaState,
+														)}
+													</span>
+												</Badge>
 											</div>
 										))}
 									</div>
 								)}
-							</>
-						) : null}
-					</CardContent>
-				</Card>
-			)}
+							</div>
+						)}
+					</WorkQueueCard>
+				)}
+			</section>
 		</div>
 	);
 }
@@ -806,5 +922,88 @@ function DashboardKpiCard({ card }: { card: KpiCardConfig }) {
 				</div>
 			)}
 		</KpiCardLink>
+	);
+}
+
+interface WorkQueueCardProps {
+	title: string;
+	description: string;
+	headerAction: ReactNode;
+	isLoading: boolean;
+	isError: boolean;
+	errorMessage: string;
+	onRetry: () => void;
+	isEmpty?: boolean;
+	emptyState?: ReactNode;
+	className?: string;
+	children: ReactNode;
+}
+
+function WorkQueueCard({
+	title,
+	description,
+	headerAction,
+	isLoading,
+	isError,
+	errorMessage,
+	onRetry,
+	isEmpty = false,
+	emptyState,
+	className,
+	children,
+}: WorkQueueCardProps) {
+	return (
+		<Card className={cn("border border-border bg-card p-4 sm:p-5", className)}>
+			<CardHeader className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+				<div className="space-y-1">
+					<CardTitle className="text-base font-semibold tracking-tight">
+						{title}
+					</CardTitle>
+					<CardDescription>{description}</CardDescription>
+				</div>
+				<div className="shrink-0 self-start">{headerAction}</div>
+			</CardHeader>
+			<CardContent className="pt-4">
+				{isLoading ? (
+					<div
+						className="border border-border divide-y divide-border"
+						aria-busy="true"
+					>
+						<div className="p-3 space-y-2">
+							<div className="h-4 w-44 bg-muted animate-pulse" />
+							<div className="h-3 w-64 bg-muted animate-pulse" />
+						</div>
+						<div className="p-3 space-y-2">
+							<div className="h-4 w-40 bg-muted animate-pulse" />
+							<div className="h-3 w-56 bg-muted animate-pulse" />
+						</div>
+						<div className="p-3 space-y-2">
+							<div className="h-4 w-48 bg-muted animate-pulse" />
+							<div className="h-3 w-52 bg-muted animate-pulse" />
+						</div>
+					</div>
+				) : isError ? (
+					<div className="border border-destructive/40 bg-destructive/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+						<p className="text-xs text-destructive/90">{errorMessage}</p>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={onRetry}
+							className="h-7 px-2.5 text-[11px] shrink-0 self-start sm:self-auto"
+						>
+							<RefreshCw className="h-3 w-3" />
+							<span>Muat ulang</span>
+						</Button>
+					</div>
+				) : isEmpty ? (
+					<div className="border border-dashed border-border p-5 text-center">
+						{emptyState}
+					</div>
+				) : (
+					children
+				)}
+			</CardContent>
+		</Card>
 	);
 }

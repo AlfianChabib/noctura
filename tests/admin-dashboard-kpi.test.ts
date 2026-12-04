@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	formatDsrKpiSubtitle,
+	formatDsrRemainingLabel,
 	formatInventoryKpiSubtitle,
 	formatOrdersProcessingSubtitle,
 	formatReturnsKpiSubtitle,
@@ -9,6 +10,7 @@ import {
 	getDsrKpiTone,
 	getInventoryKpiTone,
 	getReturnsTargetTab,
+	selectPriorityStockAlerts,
 } from "@/lib/admin/dashboard-kpi";
 
 test("TASK-802: RBAC query gating prevents HTTP 403 across all staff roles", () => {
@@ -109,4 +111,32 @@ test("TASK-802: KPI breakdown subtitles format counts clearly", () => {
 		}),
 		"Tidak ada tiket DSR aktif",
 	);
+});
+
+test("TASK-803: selectPriorityStockAlerts filters out_of_stock and low_stock up to limit", () => {
+	const sample = [
+		{ sku: "SKU-0", availableQuantity: 0 },
+		{ sku: "SKU-1", availableQuantity: 2 },
+		{ sku: "SKU-2", availableQuantity: 4 },
+		{ sku: "SKU-OK", availableQuantity: 5 },
+		{ sku: "SKU-HIGH", availableQuantity: 20 },
+	];
+
+	assert.deepEqual(
+		selectPriorityStockAlerts(sample).map((item) => item.sku),
+		["SKU-0", "SKU-1", "SKU-2"],
+	);
+
+	const sixAlerts = Array.from({ length: 6 }, (_, index) => ({
+		sku: `SKU-${index}`,
+		availableQuantity: index === 0 ? 0 : 1,
+	}));
+	assert.equal(selectPriorityStockAlerts(sixAlerts).length, 5);
+});
+
+test("TASK-803: formatDsrRemainingLabel formats healthy, warning, and breached SLA text", () => {
+	assert.equal(formatDsrRemainingLabel(36, "healthy"), "Sisa 36 jam");
+	assert.equal(formatDsrRemainingLabel(12.5, "warning_24h"), "Sisa 12.5 jam");
+	assert.equal(formatDsrRemainingLabel(-4, "breached"), "Lewat 4 jam");
+	assert.equal(formatDsrRemainingLabel(0, "breached"), "SLA Terlewati");
 });

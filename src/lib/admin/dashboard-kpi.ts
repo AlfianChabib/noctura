@@ -1,4 +1,5 @@
 import type { Role } from "@/lib/auth-access";
+import type { DsrSlaState } from "@/shared/schemas/privacy";
 import { LOW_STOCK_THRESHOLD } from "@/shared/utils/stock";
 
 export type KpiTone = "neutral" | "info" | "warning" | "danger";
@@ -85,4 +86,23 @@ export function formatDsrKpiSubtitle(summary: {
 		return "Tidak ada tiket DSR aktif";
 	}
 	return `${summary.healthyCount} tiket aman (> 24 jam)`;
+}
+
+export function selectPriorityStockAlerts<
+	T extends { availableQuantity: number },
+>(items: readonly T[], limit = 5): T[] {
+	return items
+		.filter((item) => item.availableQuantity < LOW_STOCK_THRESHOLD)
+		.slice(0, limit);
+}
+
+export function formatDsrRemainingLabel(
+	remainingHours: number,
+	slaState: DsrSlaState,
+): string {
+	if (slaState === "breached" || remainingHours <= 0) {
+		const overdueHours = Math.abs(remainingHours);
+		return overdueHours > 0 ? `Lewat ${overdueHours} jam` : "SLA Terlewati";
+	}
+	return `Sisa ${remainingHours} jam`;
 }

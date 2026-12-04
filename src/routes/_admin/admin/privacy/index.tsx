@@ -23,7 +23,6 @@ import {
 	RefreshCw,
 	Search,
 	ShieldAlert,
-	ShieldCheck,
 	SlidersHorizontal,
 } from "lucide-react";
 import { debounce, useQueryStates } from "nuqs";
