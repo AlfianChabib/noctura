@@ -1,12 +1,20 @@
-import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Heart, Menu, Moon, Search, ShoppingBag, Sun, X } from "lucide-react";
 import type * as React from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import {
+	buildLoginRedirectHref,
+	StorefrontAuthControl,
+} from "@/components/catalog/storefront-user-menu";
 import { Input } from "@/components/ui/input";
 import { useCartCount } from "@/hooks/use-cart-count";
-import { useWishlistQuery } from "@/lib/queries/wishlist";
+import { authClient } from "@/lib/auth-client";
+import { cartKeys } from "@/lib/queries/cart";
+import { useWishlistQuery, wishlistKeys } from "@/lib/queries/wishlist";
 import { cn } from "@/lib/utils";
 import type { GenderAudience } from "@/shared/schemas/catalog";
+import { toastActions } from "@/store/toast.store";
 import { uiActions, useUiStore } from "@/store/ui.store";
 
 const LazyGuestCartDrawer = lazy(() =>
@@ -22,7 +30,7 @@ const LazyMobileNavSheet = lazy(() =>
 );
 
 interface StorefrontShellProps {
-	children: React.ReactNode;
+	children?: React.ReactNode;
 	searchValue: string;
 	onSearchChange: (nextSearch: string) => void;
 	onSearchSubmit?: (searchValue: string) => void;
@@ -54,11 +62,22 @@ export function StorefrontShell({
 	const [mobileNavMounted, setMobileNavMounted] = useState(false);
 	const cartDrawerOpen = useUiStore((s) => s.isCartDrawerOpen);
 	const [cartDrawerMounted, setCartDrawerMounted] = useState(false);
+	const [mounted, setMounted] = useState(false);
+	const [isSigningOut, setIsSigningOut] = useState(false);
 	const liveBagCount = useCartCount();
 	const resolvedBagCount = bagCount ?? liveBagCount;
 	const { isAuthenticated, count: wishlistCount } = useWishlistQuery();
+	const { data: session } = authClient.useSession();
+	const queryClient = useQueryClient();
+	const router = useRouter();
+	const location = useLocation();
 	const [isDark, setIsDark] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+	useEffect(() => {
+		setMounted(true);
+		setIsDark(document.documentElement.classList.contains("dark"));
+	}, []);
 
 	useEffect(() => {
 		if (cartDrawerOpen) {
@@ -72,9 +91,40 @@ export function StorefrontShell({
 		}
 	}, [mobileNavOpen]);
 
-	useEffect(() => {
-		setIsDark(document.documentElement.classList.contains("dark"));
-	}, []);
+	const sessionUser = mounted ? (session?.user ?? null) : null;
+	const currentRedirect = buildLoginRedirectHref(
+		location.pathname,
+		location.searchStr,
+	);
+
+	const handleSignOut = async () => {
+		if (isSigningOut) return;
+		setIsSigningOut(true);
+		try {
+			const res = await authClient.signOut();
+			if (res?.error) {
+				toastActions.error(
+					"Sign out failed",
+					res.error.message || "Please try again.",
+				);
+				return;
+			}
+			queryClient.removeQueries({ queryKey: wishlistKeys.all });
+			queryClient.removeQueries({ queryKey: cartKeys.all });
+			await router.invalidate();
+			toastActions.success(
+				"Signed out",
+				"You have been signed out of your Noctura account.",
+			);
+		} catch (err) {
+			toastActions.error(
+				"Sign out failed",
+				err instanceof Error ? err.message : "Please try again.",
+			);
+		} finally {
+			setIsSigningOut(false);
+		}
+	};
 
 	const toggleTheme = () => {
 		setIsDark((prev) => {
@@ -93,20 +143,20 @@ export function StorefrontShell({
 	return (
 		<div className="min-h-screen flex flex-col bg-background text-foreground transition-colors duration-300">
 			<header className="sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur-sm">
-				<div className="mx-auto flex h-16 max-w-360 items-center justify-between gap-6 px-4 sm:px-8 lg:px-12">
-					<div className="flex items-center gap-3 shrink-0">
+				<div className="mx-auto flex h-16 max-w-360 items-center justify-between gap-2 sm:gap-6 px-3 sm:px-8 lg:px-12">
+					<div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
 						<button
 							type="button"
 							onClick={() => uiActions.openMobileMenu()}
 							aria-label="Open navigation menu"
-							className="inline-flex h-10 w-10 items-center justify-center rounded-none text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:hidden"
+							className="inline-flex size-9 sm:size-10 items-center justify-center rounded-none text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:hidden"
 						>
 							<Menu className="h-4 w-4 stroke-[1.5]" />
 						</button>
 
 						<Link
 							to="/"
-							className="font-display text-[19px] font-semibold tracking-[0.26em] text-foreground whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
+							className="font-display text-[17px] sm:text-[19px] font-semibold tracking-[0.22em] sm:tracking-[0.26em] text-foreground whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:underline"
 						>
 							NOCTURA
 						</Link>
@@ -142,14 +192,14 @@ export function StorefrontShell({
 						})}
 					</nav>
 
-					<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+					<div className="flex items-center gap-1 sm:gap-2 shrink-0">
 						<button
 							type="button"
 							onClick={toggleTheme}
 							aria-label={
 								isDark ? "Switch to light mode" : "Switch to dark mode"
 							}
-							className="inline-flex h-10 w-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="inline-flex size-9 sm:size-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 						>
 							{isDark ? (
 								<Sun className="h-4 w-4 stroke-[1.5]" />
@@ -163,7 +213,7 @@ export function StorefrontShell({
 							onClick={() => setSearchOpen((prev) => !prev)}
 							aria-label={searchOpen ? "Close search" : "Search catalog"}
 							aria-expanded={searchOpen}
-							className="inline-flex h-10 w-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="inline-flex size-9 sm:size-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 						>
 							{searchOpen ? (
 								<X className="h-4 w-4 stroke-[1.5]" />
@@ -180,7 +230,7 @@ export function StorefrontShell({
 									: "Open wishlist"
 							}
 							data-testid="header-wishlist-link"
-							className="relative inline-flex h-10 w-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="relative inline-flex size-9 sm:size-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 						>
 							<Heart
 								className={cn(
@@ -197,15 +247,28 @@ export function StorefrontShell({
 							)}
 						</Link>
 
+						<StorefrontAuthControl
+							mounted={mounted}
+							user={sessionUser}
+							surface="storefront"
+							wishlistCount={wishlistCount}
+							currentRedirect={currentRedirect}
+							isSigningOut={isSigningOut}
+							onSignOut={handleSignOut}
+						/>
+
 						<button
 							type="button"
 							onClick={() => uiActions.openCartDrawer()}
 							aria-label={`Open shopping bag, ${resolvedBagCount} ${resolvedBagCount === 1 ? "item" : "items"}`}
 							data-testid="header-bag-button"
-							className="inline-flex h-10 min-w-23 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-none border border-foreground bg-primary px-4 text-[12px] font-medium tracking-[0.06em] text-primary-foreground transition-colors duration-200 hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+							className="inline-flex h-9 sm:h-10 min-w-0 sm:min-w-23 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-none border border-foreground bg-primary px-2.5 sm:px-4 text-[12px] font-medium tracking-[0.06em] text-primary-foreground transition-colors duration-200 hover:bg-primary/88 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 						>
 							<ShoppingBag className="h-3.5 w-3.5 stroke-[1.5]" />
-							<span className="tabular-nums">Bag ({resolvedBagCount})</span>
+							<span className="tabular-nums">
+								<span className="hidden sm:inline">Bag </span>(
+								{resolvedBagCount})
+							</span>
 						</button>
 					</div>
 				</div>
@@ -250,8 +313,12 @@ export function StorefrontShell({
 						<LazyMobileNavSheet
 							open={mobileNavOpen}
 							departmentLinks={DEPARTMENT_LINKS}
-							isAuthenticated={isAuthenticated}
+							isAuthenticated={mounted && isAuthenticated}
 							wishlistCount={wishlistCount}
+							user={sessionUser}
+							loginRedirect={currentRedirect}
+							isSigningOut={isSigningOut}
+							onSignOut={handleSignOut}
 						/>
 					</Suspense>
 				)}

@@ -1,7 +1,26 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { Globe, Menu, Search, ShoppingBag, X } from "lucide-react";
+import {
+	Globe,
+	LogOut,
+	Menu,
+	Search,
+	ShoppingBag,
+	User as UserIcon,
+	X,
+} from "lucide-react";
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
+import {
+	buildLoginRedirectHref,
+	getUserDisplayName,
+	getUserInitials,
+	renderClientNavIcon,
+	renderStaffNavIcon,
+	StorefrontAuthControl,
+} from "@/components/catalog/storefront-user-menu";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
 	NavigationMenu,
@@ -20,9 +39,14 @@ import {
 	type NavCategoryConfig,
 	type ProductCategory,
 } from "@/data/catalog";
+import { authClient } from "@/lib/auth-client";
 import { COS_EASE, COS_SPRING, dropdownFadeVariants } from "@/lib/motion";
+import { cartKeys } from "@/lib/queries/cart";
+import { useWishlistQuery, wishlistKeys } from "@/lib/queries/wishlist";
+import { getRoleNavigationConfig } from "@/lib/role-navigation";
 import type { CountryConfig } from "@/lib/storeLogic";
 import { cn } from "@/lib/utils";
+import { toastActions } from "@/store/toast.store";
 
 export type AppView = "storefront" | "design-system";
 
@@ -56,8 +80,57 @@ export const Navbar: React.FC<NavbarProps> = ({
 	const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [mobileNavOpen, setMobileNavOpen] = useState(false);
+	const [mounted, setMounted] = useState(false);
+	const [isSigningOut, setIsSigningOut] = useState(false);
 	const closeTimeoutRef = useRef<number | null>(null);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
+	const { data: session } = authClient.useSession();
+	const { count: wishlistCount } = useWishlistQuery();
+	const queryClient = useQueryClient();
+	const router = useRouter();
+	const location = useLocation();
+
+	useEffect(() => {
+		setMounted(true);
+	}, []);
+
+	const sessionUser = mounted ? (session?.user ?? null) : null;
+	const currentRedirect = buildLoginRedirectHref(
+		location.pathname,
+		location.searchStr,
+	);
+	const mobileRoleConfig = sessionUser
+		? getRoleNavigationConfig(sessionUser.role)
+		: null;
+
+	const handleSignOut = async () => {
+		if (isSigningOut) return;
+		setIsSigningOut(true);
+		try {
+			const res = await authClient.signOut();
+			if (res?.error) {
+				toastActions.error(
+					"Sign out failed",
+					res.error.message || "Please try again.",
+				);
+				return;
+			}
+			queryClient.removeQueries({ queryKey: wishlistKeys.all });
+			queryClient.removeQueries({ queryKey: cartKeys.all });
+			await router.invalidate();
+			toastActions.success(
+				"Signed out",
+				"You have been signed out of your Noctura account.",
+			);
+		} catch (err) {
+			toastActions.error(
+				"Sign out failed",
+				err instanceof Error ? err.message : "Please try again.",
+			);
+		} finally {
+			setIsSigningOut(false);
+		}
+	};
 
 	const activeMegaMenu: NavCategoryConfig | undefined = MEGA_MENU_CONFIG.find(
 		(item) => item.id === openMenuId,
@@ -253,6 +326,16 @@ export const Navbar: React.FC<NavbarProps> = ({
 						)}
 					</button>
 
+					<StorefrontAuthControl
+						mounted={mounted}
+						user={sessionUser}
+						surface="storefront"
+						wishlistCount={wishlistCount}
+						currentRedirect={currentRedirect}
+						isSigningOut={isSigningOut}
+						onSignOut={handleSignOut}
+					/>
+
 					<button
 						type="button"
 						onClick={onOpenBag}
@@ -389,13 +472,42 @@ export const Navbar: React.FC<NavbarProps> = ({
 			<Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
 				<AnimatePresence>
 					{mobileNavOpen && (
-						<SheetContent side="left" className="p-0">
+						<SheetContent side="left" className="p-0 overflow-y-auto">
 							<div className="border-b border-border px-6 py-5">
 								<SheetTitle>Navigation</SheetTitle>
 								<SheetDescription className="sr-only">
 									Browse NOCTURA collections and design system documentation
 								</SheetDescription>
 							</div>
+							{sessionUser && mobileRoleConfig && (
+								<div className="flex items-center gap-3 border-b border-border bg-secondary/40 px-6 py-4">
+									<span
+										aria-hidden="true"
+										className="flex size-9 shrink-0 items-center justify-center bg-foreground font-mono text-xs font-medium tracking-wider uppercase text-background"
+									>
+										{getUserInitials(sessionUser.name, sessionUser.email)}
+									</span>
+									<div className="min-w-0 flex-1 flex flex-col gap-0.5">
+										<div className="flex items-center gap-2">
+											<span className="truncate text-sm font-medium text-foreground">
+												{getUserDisplayName(sessionUser)}
+											</span>
+											<Badge
+												variant={
+													mobileRoleConfig.isStaff ? "default" : "outline"
+												}
+												size="sm"
+												className="font-mono text-[9px] uppercase tracking-wider shrink-0"
+											>
+												{mobileRoleConfig.roleLabel}
+											</Badge>
+										</div>
+										<span className="truncate text-xs text-muted-foreground">
+											{sessionUser.email}
+										</span>
+									</div>
+								</div>
+							)}
 							<nav className="flex flex-col divide-y divide-border px-6 py-2">
 								{MEGA_MENU_CONFIG.map((item) => (
 									<button
@@ -435,6 +547,72 @@ export const Navbar: React.FC<NavbarProps> = ({
 											{activeCountry.name} ({activeCountry.code})
 										</span>
 									</button>
+								)}
+								{sessionUser && mobileRoleConfig ? (
+									<>
+										{mobileRoleConfig.clientLinks.map((item) => (
+											<Link
+												key={item.id}
+												to={item.to}
+												onClick={() => setMobileNavOpen(false)}
+												className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground"
+											>
+												<span>{item.label}</span>
+												{renderClientNavIcon(item.id)}
+											</Link>
+										))}
+										{mobileRoleConfig.isStaff && (
+											<>
+												<div className="py-2.5 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
+													Staff Operations · {mobileRoleConfig.roleLabel}
+												</div>
+												{mobileRoleConfig.staffLinks.map((item) => (
+													<Link
+														key={item.id}
+														to={item.to}
+														onClick={() => setMobileNavOpen(false)}
+														className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground"
+													>
+														<span className="flex items-center gap-2">
+															<span>{item.label}</span>
+															{item.access === "read" && (
+																<span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
+																	Read
+																</span>
+															)}
+														</span>
+														{renderStaffNavIcon(item.id)}
+													</Link>
+												))}
+											</>
+										)}
+										<button
+											type="button"
+											disabled={isSigningOut}
+											onClick={() => {
+												setMobileNavOpen(false);
+												void handleSignOut();
+											}}
+											className="flex h-12 items-center justify-between text-left text-sm font-medium text-destructive disabled:opacity-50"
+										>
+											<span>
+												{isSigningOut ? "Signing out..." : "Sign Out"}
+											</span>
+											<LogOut className="h-4 w-4 stroke-[1.5]" />
+										</button>
+									</>
+								) : (
+									<Link
+										to="/auth/login"
+										search={
+											currentRedirect ? { redirect: currentRedirect } : {}
+										}
+										onClick={() => setMobileNavOpen(false)}
+										className="flex h-12 items-center justify-between text-left text-sm font-medium text-foreground"
+									>
+										<span>Sign In / Register</span>
+										<UserIcon className="h-4 w-4 stroke-[1.5] text-muted-foreground" />
+									</Link>
 								)}
 							</nav>
 						</SheetContent>
