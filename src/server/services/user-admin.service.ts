@@ -13,7 +13,7 @@ import {
 	type SQL,
 	sql,
 } from "drizzle-orm";
-import { type Database, db } from "@/db";
+import { db } from "@/db";
 import { adminAuditLogs, sessions, users } from "@/db/schema/auth";
 import { orders } from "@/db/schema/orders";
 import { STAFF_ROLES } from "@/lib/auth-access";
@@ -22,6 +22,10 @@ import {
 	escapeLikePattern,
 } from "@/server/lib/query-utils";
 import type {
+	UserAdminService,
+	UserAdminServiceDeps,
+} from "@/server/types/user-admin";
+import type {
 	AdminSecurityAuditLogDto,
 	AdminUserRowDto,
 	AdminUsersAuditResponse,
@@ -29,16 +33,6 @@ import type {
 	AdminUsersListResponse,
 	ImpersonationSessionAuditDto,
 } from "@/shared/schemas/admin-users";
-
-export interface UserAdminService {
-	listAdminUsers(query: AdminUsersListQuery): Promise<AdminUsersListResponse>;
-	listSecurityAuditTrail(limit?: number): Promise<AdminUsersAuditResponse>;
-}
-
-export interface UserAdminServiceDeps {
-	database?: Database;
-	now?: () => Date;
-}
 
 export function createUserAdminService(
 	deps: UserAdminServiceDeps = {},

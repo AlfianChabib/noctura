@@ -6,11 +6,9 @@ import {
 } from "@/shared/schemas/orders";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import type { ExecutionContextLike } from "../services/email/email-orchestrator";
-import {
-	type AdminOrderService,
-	orderService,
-} from "../services/order.service";
+import { orderService } from "../services/order.service";
+import type { ExecutionContextLike } from "../types/common";
+import type { AdminOrderService } from "../types/order";
 
 export interface AdminOrdersRouteOptions {
 	service?: AdminOrderService;

@@ -1,10 +1,8 @@
 import { Hono } from "hono";
 import { Resend, type WebhookEventPayload } from "resend";
 import { env } from "@/env";
-import {
-	type SuppressionService,
-	suppressionService,
-} from "../services/email/suppression.service";
+import { suppressionService } from "../services/email/suppression.service";
+import type { SuppressionService } from "../types/email/suppression";
 
 export interface VerifyResendWebhookInput {
 	payload: string;

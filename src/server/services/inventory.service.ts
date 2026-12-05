@@ -5,6 +5,7 @@ import { users } from "@/db/schema/auth";
 import { products, productVariants, stockMovements } from "@/db/schema/catalog";
 import type {
 	InventoryActor,
+	InventoryService,
 	InventoryServiceDeps,
 } from "@/server/types/inventory";
 import type {
@@ -45,7 +46,9 @@ function resolveInventoryOrderBy(
 	}
 }
 
-export function createInventoryService(deps: InventoryServiceDeps = {}) {
+export function createInventoryService(
+	deps: InventoryServiceDeps = {},
+): InventoryService {
 	const database = deps.db ?? db;
 
 	return {
@@ -279,4 +282,3 @@ export function createInventoryService(deps: InventoryServiceDeps = {}) {
 }
 
 export const inventoryService = createInventoryService();
-export type InventoryService = ReturnType<typeof createInventoryService>;

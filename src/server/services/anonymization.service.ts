@@ -25,6 +25,7 @@ import {
 } from "@/server/lib/anonymization-helpers";
 import { ApiDomainError } from "@/server/middleware/error-handler";
 import type {
+	AnonymizationOrderQueryRow,
 	AnonymizationOrderRecord,
 	AnonymizationRepository,
 	AnonymizationService,
@@ -48,23 +49,9 @@ import {
 	type UpdateAdminDsrStatusInput,
 } from "@/shared/schemas/privacy";
 
-type OrderQueryRow = {
-	id: string;
-	orderNumber: string;
-	userId: string | null;
-	orderStatus: AnonymizationOrderRecord["orderStatus"];
-	paymentStatus: AnonymizationOrderRecord["paymentStatus"];
-	customerEmailSnapshot: string;
-	shippingAddressSnapshot: AnonymizationOrderRecord["shippingAddressSnapshot"];
-	customerNotes: string | null;
-	paidAt: Date | null;
-	completedAt: Date | null;
-	cancelledAt: Date | null;
-};
-
 async function hydrateOrderMaskingContext(
 	database: Database | DatabaseTransaction,
-	orderRows: readonly OrderQueryRow[],
+	orderRows: readonly AnonymizationOrderQueryRow[],
 ): Promise<AnonymizationOrderRecord[]> {
 	if (orderRows.length === 0) return [];
 

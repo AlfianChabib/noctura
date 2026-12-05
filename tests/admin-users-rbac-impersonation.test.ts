@@ -24,7 +24,7 @@ import { app as mainApp } from "@/server/app";
 import { type AuthEnv, requireRole } from "@/server/middleware/auth";
 import { errorHandler } from "@/server/middleware/error-handler";
 import { createAdminUsersRoute } from "@/server/routes/admin-users";
-import type { UserAdminService } from "@/server/services/user-admin.service";
+import type { UserAdminService } from "@/server/types/user-admin";
 import {
 	type AdminUsersAuditResponse,
 	type AdminUsersListResponse,

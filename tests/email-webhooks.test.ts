@@ -6,19 +6,19 @@ import { Hono } from "hono";
 import type { CreateEmailResponse } from "resend";
 import { app } from "@/server/app";
 import { createEmailWebhooksRoute } from "@/server/routes/email-webhooks";
-import {
-	createEmailSenderService,
-	type ResendEmailTransport,
-} from "@/server/services/email/email-sender.service";
+import { createEmailSenderService } from "@/server/services/email/email-sender.service";
 import {
 	createSuppressionService,
 	isHardBounce,
 	normalizeEmailAddress,
-	type RecordWebhookEventInput,
-	type SuppressionReason,
-	type SuppressionRepository,
-	type UpsertSuppressionInput,
 } from "@/server/services/email/suppression.service";
+import type { ResendEmailTransport } from "@/server/types/email/email-sender";
+import type {
+	RecordWebhookEventInput,
+	SuppressionReason,
+	SuppressionRepository,
+	UpsertSuppressionInput,
+} from "@/server/types/email/suppression";
 
 const silentLogger = {
 	info: () => {},

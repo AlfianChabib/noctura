@@ -10,7 +10,10 @@ import { orders } from "@/db/schema/orders";
 import { env } from "@/env";
 import type { DatabaseTransaction } from "@/server/types/common";
 import type {
+	ExtractedRefundWebhookContext,
+	MidtransDbStatus,
 	MidtransSignatureKeysConfig,
+	PaymentRow,
 	PaymentSettledEvent,
 	WebhookHandlerService,
 	WebhookHandlerServiceDeps,
@@ -55,9 +58,6 @@ const FINALIZED_ORDER_STATUSES = new Set([
 	"cancelled",
 	"returned",
 ]);
-
-type PaymentRow = typeof payments.$inferSelect;
-type MidtransDbStatus = PaymentRow["midtransStatus"];
 
 function defaultGetSignatureKeys(): MidtransSignatureKeysConfig {
 	return {
@@ -173,13 +173,6 @@ export function buildWebhookIdempotencyKey(
 		.digest("hex")
 		.slice(0, 24);
 	return `${baseKey}:${digest}:${stateFlag}`.slice(0, 128);
-}
-
-interface ExtractedRefundWebhookContext {
-	refundKey: string | null;
-	midtransRefundId: string | null;
-	refundAmount: string | number | null;
-	bankConfirmedAtRaw: string | null;
 }
 
 function extractRefundWebhookContext(

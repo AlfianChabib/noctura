@@ -18,8 +18,8 @@ import {
 import { type AuthEnv, requireRole } from "@/server/middleware/auth";
 import { errorHandler } from "@/server/middleware/error-handler";
 import { createAdminOrdersRoute } from "@/server/routes/admin-orders";
-import type { AdminOrderService } from "@/server/services/order.service";
 import { createOrderService } from "@/server/services/order.service";
+import type { AdminOrderService } from "@/server/types/order";
 import {
 	ADMIN_ORDER_STATUS_TAB_MAP,
 	type AdminOrderDto,

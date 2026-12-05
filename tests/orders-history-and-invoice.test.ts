@@ -18,7 +18,7 @@ import { app as mainApp } from "@/server/app";
 import { type AuthEnv, requireRole } from "@/server/middleware/auth";
 import { errorHandler } from "@/server/middleware/error-handler";
 import { createOrdersRoute } from "@/server/routes/orders";
-import type { OrderService } from "@/server/services/order.service";
+import type { OrderService } from "@/server/types/order";
 import type { CheckoutOrderResponse } from "@/shared/schemas/checkout";
 import {
 	DEFAULT_ORDERS_LIMIT,

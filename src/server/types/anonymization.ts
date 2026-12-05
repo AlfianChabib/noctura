@@ -27,6 +27,20 @@ export interface AnonymizationUserRecord {
 	deletedAt: Date | null;
 }
 
+export interface AnonymizationOrderQueryRow {
+	id: string;
+	orderNumber: string;
+	userId: string | null;
+	orderStatus: AnonymizationOrderRecord["orderStatus"];
+	paymentStatus: AnonymizationOrderRecord["paymentStatus"];
+	customerEmailSnapshot: string;
+	shippingAddressSnapshot: AnonymizationOrderRecord["shippingAddressSnapshot"];
+	customerNotes: string | null;
+	paidAt: Date | null;
+	completedAt: Date | null;
+	cancelledAt: Date | null;
+}
+
 export interface AnonymizationOrderRecord {
 	id: string;
 	orderNumber: string;

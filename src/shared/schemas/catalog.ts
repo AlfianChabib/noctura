@@ -594,3 +594,19 @@ export const adminCatalogFilterSchema = z.object({
 });
 export type AdminCatalogFilter = z.infer<typeof adminCatalogFilterSchema>;
 export type AdminCatalogFilterInput = z.input<typeof adminCatalogFilterSchema>;
+
+export const productSlugParamSchema = z.object({
+	slug: z
+		.string()
+		.trim()
+		.min(1, "Product slug is required.")
+		.max(220, "Product slug must not exceed 220 characters."),
+});
+
+export type ProductSlugParam = z.infer<typeof productSlugParamSchema>;
+
+export const productIdParamSchema = z.object({
+	id: z.uuid({ error: "Invalid product ID." }),
+});
+
+export type ProductIdParam = z.infer<typeof productIdParamSchema>;

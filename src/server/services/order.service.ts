@@ -16,6 +16,11 @@ import { type Database, db } from "@/db";
 import { users } from "@/db/schema/auth";
 import { shipments } from "@/db/schema/logistics";
 import { orders } from "@/db/schema/orders";
+import type { ExecutionContextLike } from "@/server/types/common";
+import type {
+	CombinedOrderService,
+	OrderServiceDeps,
+} from "@/server/types/order";
 import {
 	ADMIN_ORDER_STATUS_TAB_MAP,
 	type AdminOrderDetailResponse,
@@ -39,44 +44,7 @@ import {
 } from "../lib/checkout-helpers";
 import { buildPaginationMeta, escapeLikePattern } from "../lib/query-utils";
 import { resolveCourierDisplayName } from "../lib/tracking-helpers";
-import {
-	type ExecutionContextLike,
-	emailOrchestrator,
-} from "./email/email-orchestrator";
-
-export interface OrderServiceDeps {
-	db?: Database;
-	emailOrchestrator?: Pick<typeof emailOrchestrator, "onShipmentDispatched">;
-	now?: () => Date;
-}
-
-export type { OrderDetailResponse };
-
-export interface OrderService {
-	listCustomerOrders(
-		userId: string,
-		query: OrderListQuery,
-	): Promise<CustomerOrdersListResponse>;
-	getCustomerOrderById(
-		userId: string,
-		orderId: string,
-	): Promise<OrderDetailResponse>;
-}
-
-export interface AdminOrderService {
-	listAdminOrders(
-		query: import("@/shared/schemas/orders").AdminOrderListQuery,
-	): Promise<AdminOrdersListResponse>;
-	getAdminOrderById(orderId: string): Promise<AdminOrderDetailResponse>;
-	startOrderPacking(orderId: string): Promise<AdminOrderMutationResponse>;
-	shipOrder(
-		orderId: string,
-		input: ShipOrderInput,
-		executionCtx?: ExecutionContextLike,
-	): Promise<AdminOrderMutationResponse>;
-}
-
-export type CombinedOrderService = OrderService & AdminOrderService;
+import { emailOrchestrator } from "./email/email-orchestrator";
 
 function mapStatusesToTabs<TTab extends string>(
 	rows: ReadonlyArray<{ orderStatus: OrderStatus; total: number }>,

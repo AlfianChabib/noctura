@@ -1,10 +1,8 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { type AuthEnv, requireRole } from "@/server/middleware/auth";
 import { zodValidator } from "@/server/middleware/validate";
-import {
-	type UserAdminService,
-	userAdminService,
-} from "@/server/services/user-admin.service";
+import { userAdminService } from "@/server/services/user-admin.service";
+import type { UserAdminService } from "@/server/types/user-admin";
 import { adminUsersListQuerySchema } from "@/shared/schemas/admin-users";
 
 export interface AdminUsersRouteOptions {

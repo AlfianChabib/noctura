@@ -61,7 +61,7 @@ export type ResolveCartVariantsQuery = z.infer<
 >;
 
 export const cartMergeItemSchema = z.object({
-	variantId: z.string().uuid({ error: "Variant ID must be a valid UUID." }),
+	variantId: z.uuid({ error: "Variant ID must be a valid UUID." }),
 	quantity: z
 		.number()
 		.int({ error: "Quantity must be a whole integer." })
@@ -90,6 +90,18 @@ export const addCartItemInputSchema = z.strictObject({
 });
 
 export type AddCartItemInput = z.input<typeof addCartItemInputSchema>;
+
+export const cartVariantParamSchema = z.object({
+	variantId: z.uuid({ error: "Variant ID harus berupa UUID yang valid." }),
+});
+
+export type CartVariantParam = z.infer<typeof cartVariantParamSchema>;
+
+export const updateItemQuantitySchema = z.object({
+	quantity: z.number().int().nonnegative(),
+});
+
+export type UpdateItemQuantityInput = z.infer<typeof updateItemQuantitySchema>;
 
 export interface CartMergeAdjustment {
 	variantId: string;

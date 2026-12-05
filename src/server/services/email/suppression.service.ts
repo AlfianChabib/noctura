@@ -3,61 +3,15 @@ import type { WebhookEventPayload } from "resend";
 import { type Database, db } from "@/db";
 import { userConsents, users } from "@/db/schema/auth";
 import { emailSuppressions, emailWebhookEvents } from "@/db/schema/email";
+import type {
+	HandleResendWebhookResult,
+	RecordWebhookEventInput,
+	SuppressionRepository,
+	SuppressionService,
+	SuppressionServiceDeps,
+	UpsertSuppressionInput,
+} from "@/server/types/email/suppression";
 import { ACTIVE_PRIVACY_POLICY_VERSION } from "@/shared/schemas/privacy";
-
-export type SuppressionReason =
-	| "hard_bounce"
-	| "complaint"
-	| "soft_bounce_limit"
-	| "manual"
-	| "unsubscribe";
-
-export interface UpsertSuppressionInput {
-	email: string;
-	reason: SuppressionReason;
-	bounceType?: string | null;
-	bounceSubType?: string | null;
-	sourceEmailId?: string | null;
-	notes?: string | null;
-	suppressedAt?: Date;
-}
-
-export interface RecordWebhookEventInput {
-	svixId: string;
-	emailId: string | null;
-	eventType: string;
-	recipientEmails: string[];
-	deliveredAt: Date | null;
-	payload: unknown;
-	receivedAt: Date;
-}
-
-export interface SuppressionRepository {
-	findSuppressionByEmail(
-		normalizedEmail: string,
-	): Promise<{ id: string; reason: SuppressionReason } | null>;
-	upsertSuppression(input: UpsertSuppressionInput): Promise<void>;
-	hasWebhookEvent(svixId: string): Promise<boolean>;
-	recordWebhookEvent(input: RecordWebhookEventInput): Promise<void>;
-	revokeMarketingConsentByEmail(
-		normalizedEmail: string,
-		recordedAt: Date,
-	): Promise<string[]>;
-}
-
-export interface SuppressionServiceDeps {
-	repository?: SuppressionRepository;
-	now?: () => Date;
-	logger?: Pick<Console, "info" | "warn" | "error">;
-}
-
-export interface HandleResendWebhookResult {
-	status: "ok";
-	idempotentReplay: boolean;
-	eventType: string;
-	suppressedEmails: string[];
-	consentRevokedUserIds: string[];
-}
 
 const HARD_BOUNCE_TYPES = new Set(["permanent", "hard", "undetermined"]);
 
@@ -217,7 +171,9 @@ export function createDrizzleSuppressionRepository(
 /**
  * Creates the email suppression and Resend delivery webhook processing service.
  */
-export function createSuppressionService(deps: SuppressionServiceDeps = {}) {
+export function createSuppressionService(
+	deps: SuppressionServiceDeps = {},
+): SuppressionService {
 	const repository = deps.repository ?? createDrizzleSuppressionRepository(db);
 	const now = deps.now ?? (() => new Date());
 	const logger = deps.logger ?? console;
@@ -383,7 +339,5 @@ export function createSuppressionService(deps: SuppressionServiceDeps = {}) {
 		handleResendWebhookEvent,
 	};
 }
-
-export type SuppressionService = ReturnType<typeof createSuppressionService>;
 
 export const suppressionService = createSuppressionService();

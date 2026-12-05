@@ -8,6 +8,7 @@ import { IMAGEKIT_UPLOAD_URL } from "@/lib/imagekit";
 import type {
 	ImageKitConfig,
 	MediaActor,
+	MediaService,
 	MediaServiceDeps,
 } from "@/server/types/media";
 import {
@@ -68,7 +69,7 @@ async function defaultVerifyOrderOwnership(
 	}
 }
 
-export function createMediaService(deps: MediaServiceDeps = {}) {
+export function createMediaService(deps: MediaServiceDeps = {}): MediaService {
 	const getConfig = deps.getConfig ?? defaultGetConfig;
 	const verifyOrderOwnership =
 		deps.verifyOrderOwnership ?? defaultVerifyOrderOwnership;
@@ -134,4 +135,3 @@ export function createMediaService(deps: MediaServiceDeps = {}) {
 }
 
 export const mediaService = createMediaService();
-export type MediaService = ReturnType<typeof createMediaService>;

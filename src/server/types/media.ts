@@ -1,3 +1,7 @@
+import type {
+	UploadSignatureRequest,
+	UploadSignatureResponse,
+} from "@/shared/schemas/media";
 import type { ServiceActor } from "./common";
 
 export interface ImageKitConfig {
@@ -13,4 +17,11 @@ export interface MediaServiceDeps {
 	verifyOrderOwnership?: (orderId: string, actor: MediaActor) => Promise<void>;
 	nowSeconds?: () => number;
 	createToken?: () => string;
+}
+
+export interface MediaService {
+	generateUploadSignature(
+		input: UploadSignatureRequest,
+		actor: MediaActor,
+	): Promise<UploadSignatureResponse>;
 }

@@ -11,6 +11,7 @@ import type {
 import type {
 	MidtransCancelResult,
 	MidtransConfig,
+	MidtransCoreApiPostResult,
 	MidtransRefundRequest,
 	MidtransRefundResult,
 	MidtransService,
@@ -556,22 +557,11 @@ export function createMidtransService(
 		};
 	}
 
-	type CoreApiPostResult =
-		| {
-				ok: true;
-				httpStatus: number;
-				rawBody: unknown;
-		  }
-		| {
-				ok: false;
-				message: string;
-		  };
-
 	async function postMidtransCoreApi(
 		pathSegment: string,
 		body: unknown | undefined,
 		timeoutMessage: string,
-	): Promise<CoreApiPostResult> {
+	): Promise<MidtransCoreApiPostResult> {
 		const config = getConfig();
 		const serverKey = config.serverKey?.trim();
 		if (!serverKey) {

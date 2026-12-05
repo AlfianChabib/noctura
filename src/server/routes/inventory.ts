@@ -8,10 +8,8 @@ import {
 } from "@/shared/schemas/inventory";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import {
-	type InventoryService,
-	inventoryService,
-} from "../services/inventory.service";
+import { inventoryService } from "../services/inventory.service";
+import type { InventoryService } from "../types/inventory";
 import type { StockCleanerWorker } from "../types/stock-cleaner";
 import { stockCleanerWorker } from "../workers/stock-cleaner.worker";
 

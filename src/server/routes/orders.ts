@@ -5,7 +5,8 @@ import {
 } from "@/shared/schemas/orders";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import { type OrderService, orderService } from "../services/order.service";
+import { orderService } from "../services/order.service";
+import type { OrderService } from "../types/order";
 
 export interface OrdersRouteOptions {
 	service?: OrderService;

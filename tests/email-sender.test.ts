@@ -10,9 +10,9 @@ import {
 	createEmailSenderService,
 	isRetryableResendError,
 	MAX_IDEMPOTENCY_KEY_LENGTH,
-	type ResendEmailTransport,
 } from "@/server/services/email/email-sender.service";
 import { createResendClient } from "@/server/services/email/resend-client";
+import type { ResendEmailTransport } from "@/server/types/email/email-sender";
 
 const silentLogger = {
 	error: () => {},

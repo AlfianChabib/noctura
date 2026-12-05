@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { createCatalogRoute } from "@/server/routes/catalog";
-import type { CatalogService } from "@/server/services/catalog.service";
+import type { CatalogService } from "@/server/types/catalog";
 import {
 	guestCartStorageSchema,
 	resolveCartVariantsQuerySchema,

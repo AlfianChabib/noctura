@@ -3,7 +3,10 @@ import { HTTPException } from "hono/http-exception";
 import { db } from "@/db";
 import { categories, products, productVariants } from "@/db/schema/catalog";
 import { wishlists } from "@/db/schema/orders";
-import type { WishlistServiceDeps } from "@/server/types/wishlist";
+import type {
+	WishlistService,
+	WishlistServiceDeps,
+} from "@/server/types/wishlist";
 import type { WishlistToggleInput } from "@/shared/schemas/wishlist";
 import type { ProductListItem } from "@/shared/types/catalog";
 import type {
@@ -16,7 +19,9 @@ import { aggregateVariantsAndMedia } from "@/shared/utils/catalog-aggregation";
 import { computeAvailableStock } from "@/shared/utils/stock";
 import { fetchProductEnrichment } from "../lib/catalog-helpers";
 
-export function createWishlistService(deps: WishlistServiceDeps = {}) {
+export function createWishlistService(
+	deps: WishlistServiceDeps = {},
+): WishlistService {
 	const database = deps.db ?? db;
 
 	return {
@@ -237,4 +242,3 @@ export function createWishlistService(deps: WishlistServiceDeps = {}) {
 }
 
 export const wishlistService = createWishlistService();
-export type WishlistService = ReturnType<typeof createWishlistService>;

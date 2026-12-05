@@ -1,5 +1,5 @@
 import type { ShippingAddressSnapshot } from "@/db/schema/orders";
-import type { emailOrchestrator } from "@/server/services/email/email-orchestrator";
+import type { EmailOrchestrator } from "@/server/types/email/email-orchestrator";
 import type {
 	AdminReturnsListResponse,
 	AdminReturnsQuery,
@@ -216,7 +216,7 @@ export interface ReturnsRepository {
 
 export interface ReturnsServiceDeps {
 	repository?: ReturnsRepository;
-	emailOrchestrator?: Pick<typeof emailOrchestrator, "onRmaStatusChanged">;
+	emailOrchestrator?: Pick<EmailOrchestrator, "onRmaStatusChanged">;
 	now?: () => Date;
 	generateRmaNumber?: (referenceTime: Date) => string;
 }

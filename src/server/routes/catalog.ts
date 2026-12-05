@@ -1,5 +1,4 @@
 import { Hono, type MiddlewareHandler } from "hono";
-import { z } from "zod";
 import type { Role } from "@/lib/auth-access";
 import { resolveCartVariantsQuerySchema } from "@/shared/schemas/cart";
 import {
@@ -7,28 +6,16 @@ import {
 	adminProductStatusUpdateSchema,
 	catalogFilterSchema,
 	productAdminUpdateSchema,
+	productIdParamSchema,
 	productInputSchema,
+	productSlugParamSchema,
 	skuAvailabilityQuerySchema,
 } from "@/shared/schemas/catalog";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { createCatalogSearchRateLimitMiddleware } from "../middleware/rate-limit";
 import { zodValidator } from "../middleware/validate";
-import {
-	type CatalogService,
-	catalogService,
-} from "../services/catalog.service";
-
-const productSlugParamSchema = z.object({
-	slug: z
-		.string()
-		.trim()
-		.min(1, "Product slug is required.")
-		.max(220, "Product slug must not exceed 220 characters."),
-});
-
-const productIdParamSchema = z.object({
-	id: z.uuid({ error: "Invalid product ID." }),
-});
+import { catalogService } from "../services/catalog.service";
+import type { CatalogService } from "../types/catalog";
 
 export interface CatalogRouteOptions {
 	service?: CatalogService;

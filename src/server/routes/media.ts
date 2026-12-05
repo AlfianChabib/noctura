@@ -3,7 +3,8 @@ import type { Role } from "@/lib/auth-access";
 import { uploadSignatureRequestSchema } from "@/shared/schemas/media";
 import { type AuthEnv, requireAuth } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import { type MediaService, mediaService } from "../services/media.service";
+import { mediaService } from "../services/media.service";
+import type { MediaService } from "../types/media";
 
 export interface MediaRouteOptions {
 	service?: MediaService;

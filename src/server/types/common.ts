@@ -9,3 +9,7 @@ export interface ServiceActor {
 	id: string;
 	role: Role;
 }
+
+export interface ExecutionContextLike {
+	waitUntil: (promise: Promise<unknown>) => void;
+}

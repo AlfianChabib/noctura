@@ -2,10 +2,8 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { wishlistToggleInputSchema } from "@/shared/schemas/wishlist";
 import { type AuthEnv, requireAuth } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
-import {
-	type WishlistService,
-	wishlistService,
-} from "../services/wishlist.service";
+import { wishlistService } from "../services/wishlist.service";
+import type { WishlistService } from "../types/wishlist";
 
 export interface WishlistRouteOptions {
 	service?: WishlistService;

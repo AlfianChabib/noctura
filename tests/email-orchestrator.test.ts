@@ -1,12 +1,10 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	createEmailOrchestrator,
-	type ExecutionContextLike,
-	type OrderConfirmationData,
-} from "@/server/services/email/email-orchestrator";
-import type { SendEmailOptions } from "@/server/services/email/email-sender.service";
+import { createEmailOrchestrator } from "@/server/services/email/email-orchestrator";
+import type { ExecutionContextLike } from "@/server/types/common";
+import type { OrderConfirmationData } from "@/server/types/email/email-orchestrator";
+import type { SendEmailOptions } from "@/server/types/email/email-sender";
 
 const silentLogger = {
 	warn: () => {},

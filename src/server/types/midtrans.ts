@@ -95,6 +95,17 @@ export interface MidtransSnapTransactionPayload {
 	};
 }
 
+export type MidtransCoreApiPostResult =
+	| {
+			ok: true;
+			httpStatus: number;
+			rawBody: unknown;
+	  }
+	| {
+			ok: false;
+			message: string;
+	  };
+
 export interface MidtransService extends SnapPaymentGateway {
 	retryOrderPayment(
 		orderId: string,

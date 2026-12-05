@@ -1,8 +1,9 @@
 import { Hono, type MiddlewareHandler } from "hono";
-import { z } from "zod";
 import {
 	addCartItemInputSchema,
 	cartMergeInputSchema,
+	cartVariantParamSchema,
+	updateItemQuantitySchema,
 } from "@/shared/schemas/cart";
 import { type AuthEnv, requireRole } from "../middleware/auth";
 import { zodValidator } from "../middleware/validate";
@@ -13,14 +14,6 @@ export interface CartRouteOptions {
 	service?: CartService;
 	authMiddleware?: MiddlewareHandler<AuthEnv>;
 }
-
-const updateItemQuantitySchema = z.object({
-	quantity: z.number().int().nonnegative(),
-});
-
-const cartVariantParamSchema = z.object({
-	variantId: z.uuid({ error: "Variant ID harus berupa UUID yang valid." }),
-});
 
 export function createCartRoute({
 	service = cartService,

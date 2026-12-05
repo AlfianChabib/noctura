@@ -4,140 +4,29 @@ import { render } from "react-email";
 import { type Database, db } from "@/db";
 import { payments, shipments } from "@/db/schema/logistics";
 import { orderItems, orders } from "@/db/schema/orders";
-import {
-	type DsrEmailRequestType,
-	type DsrEmailStatus,
-	DsrNotificationEmail,
-} from "@/emails/dsr-notification-email";
-import {
-	OrderConfirmationEmail,
-	type OrderConfirmationItem,
-} from "@/emails/order-confirmation-email";
+import { DsrNotificationEmail } from "@/emails/dsr-notification-email";
+import { OrderConfirmationEmail } from "@/emails/order-confirmation-email";
 import { OrderShippedEmail } from "@/emails/order-shipped-email";
-import {
-	type RmaEmailRequestType,
-	type RmaEmailStatus,
-	RmaStatusEmail,
-} from "@/emails/rma-status-email";
+import { RmaStatusEmail } from "@/emails/rma-status-email";
 import { VerificationEmail } from "@/emails/verification-email";
 import { env } from "@/env";
+import type { ExecutionContextLike } from "@/server/types/common";
+import type {
+	DsrSubmittedEmailEvent,
+	EmailOrchestrator,
+	EmailOrchestratorDeps,
+	EmailOrchestratorRepository,
+	OrderConfirmationData,
+	PasswordResetEmailEvent,
+	RmaStatusChangedEmailEvent,
+	ShipmentDispatchedEmailEvent,
+	UserRegisteredEmailEvent,
+} from "@/server/types/email/email-orchestrator";
 import type { PaymentSettledEvent } from "@/server/types/webhooks";
 import {
 	buildEmailIdempotencyKey,
-	type SendEmailOptions,
-	type SendEmailResult,
 	sendTransactionalEmail,
 } from "./email-sender.service";
-
-export interface ExecutionContextLike {
-	waitUntil: (promise: Promise<unknown>) => void;
-}
-
-export interface UserRegisteredEmailEvent {
-	userId: string;
-	email: string;
-	name: string;
-	verificationUrl: string;
-	expiresInMinutes?: number;
-	idempotencySuffix?: string;
-}
-
-export interface PasswordResetEmailEvent {
-	userId: string;
-	email: string;
-	name: string;
-	resetUrl: string;
-	expiresInMinutes?: number;
-}
-
-export interface ShipmentDispatchedEmailEvent {
-	orderId: string;
-	orderNumber: string;
-	customerEmail: string;
-	customerName: string;
-	courierName: string;
-	courierService: string;
-	awbNumber: string;
-	etd?: string;
-	shippedAt: Date | string;
-	destinationCity: string;
-	requiresLastPhoneDigits?: boolean;
-}
-
-export interface RmaStatusChangedEmailEvent {
-	rmaNumber: string;
-	orderId: string;
-	orderNumber: string;
-	customerEmail: string;
-	customerName: string;
-	requestType: RmaEmailRequestType;
-	status: RmaEmailStatus;
-	originalItemLabel: string;
-	replacementItemLabel?: string;
-	warehouseReturnAddress?: string;
-	returnDeadlineDays?: number;
-	exchangeAwbNumber?: string;
-	exchangeCourierLabel?: string;
-	refundAmountIdr?: number;
-	refundChannelLabel?: string;
-	refundReference?: string;
-	decisionNotes?: string;
-}
-
-export interface DsrSubmittedEmailEvent {
-	ticketId: string;
-	customerEmail: string;
-	customerName: string;
-	requestType: DsrEmailRequestType;
-	status?: DsrEmailStatus;
-	submittedAt: Date | string;
-	slaDeadlineAt: Date | string;
-	slaHours?: number;
-	resolutionNotes?: string;
-}
-
-export interface OrderConfirmationData {
-	orderId: string;
-	orderNumber: string;
-	customerEmail: string;
-	customerName: string;
-	paidAt: string;
-	paymentMethodLabel: string;
-	items: OrderConfirmationItem[];
-	subtotalIdr: number;
-	discountIdr: number;
-	voucherCode?: string;
-	shippingCostIdr: number;
-	courierLabel: string;
-	grandTotalIdr: number;
-	shippingAddress: {
-		recipientName: string;
-		recipientPhone: string;
-		addressLine: string;
-		subdistrictName: string;
-		districtName: string;
-		cityName: string;
-		provinceName: string;
-		postalCode: string;
-	};
-}
-
-export interface EmailOrchestratorRepository {
-	findOrderConfirmationData(
-		orderId: string,
-	): Promise<OrderConfirmationData | null>;
-}
-
-export interface EmailOrchestratorDeps {
-	repository?: EmailOrchestratorRepository;
-	sendEmail?: (options: SendEmailOptions) => Promise<SendEmailResult>;
-	renderEmail?: (element: ReactElement) => Promise<{
-		html: string;
-		text: string;
-	}>;
-	getAppBaseUrl?: () => string;
-	logger?: Pick<Console, "warn" | "error">;
-}
 
 function defaultGetAppBaseUrl(): string {
 	const processServerUrl =
@@ -245,7 +134,9 @@ export function createDrizzleEmailOrchestratorRepository(
 /**
  * Orchestrates transactional email rendering and non-blocking dispatch for domain events.
  */
-export function createEmailOrchestrator(deps: EmailOrchestratorDeps = {}) {
+export function createEmailOrchestrator(
+	deps: EmailOrchestratorDeps = {},
+): EmailOrchestrator {
 	const repository =
 		deps.repository ?? createDrizzleEmailOrchestratorRepository(db);
 	const sendEmail = deps.sendEmail ?? sendTransactionalEmail;

@@ -1,79 +1,18 @@
-import type { ReactElement } from "react";
+import type { CreateEmailOptions, CreateEmailResponse } from "resend";
 import type {
-	Attachment,
-	CreateEmailOptions,
-	CreateEmailRequestOptions,
-	CreateEmailResponse,
-	Tag,
-} from "resend";
+	EmailEventType,
+	EmailSendError,
+	EmailSenderService,
+	EmailSenderServiceDeps,
+	ResendEmailTransport,
+	SendEmailOptions,
+	SendEmailResult,
+} from "@/server/types/email/email-sender";
 import { getDefaultFromEmail, getResendClient } from "./resend-client";
 
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 256;
 export const DEFAULT_EMAIL_MAX_RETRIES = 2;
 export const DEFAULT_RETRY_BASE_DELAY_MS = 500;
-
-export type EmailEventType =
-	| "email-verification"
-	| "password-reset"
-	| "order-confirmation"
-	| "shipping-update"
-	| "rma-status"
-	| "dsr-notification"
-	| "test-delivery"
-	| (string & {});
-
-export interface SendEmailOptions {
-	to: string | string[];
-	subject: string;
-	idempotencyKey: string;
-	from?: string;
-	replyTo?: string | string[];
-	react?: ReactElement;
-	html?: string;
-	text?: string;
-	headers?: Record<string, string>;
-	tags?: Tag[];
-	attachments?: Attachment[];
-}
-
-export interface EmailSendError {
-	name: string;
-	message: string;
-	statusCode: number | null;
-	retryable: boolean;
-}
-
-export type SendEmailResult =
-	| {
-			success: true;
-			emailId: string;
-			idempotencyKey: string;
-	  }
-	| {
-			success: false;
-			idempotencyKey: string;
-			error: EmailSendError;
-	  };
-
-export interface ResendEmailTransport {
-	emails: {
-		send: (
-			payload: CreateEmailOptions,
-			options?: CreateEmailRequestOptions,
-		) => Promise<CreateEmailResponse>;
-	};
-}
-
-export interface EmailSenderServiceDeps {
-	getClient?: () => ResendEmailTransport;
-	getFromEmail?: () => string;
-	isEmailSuppressed?: (email: string) => Promise<boolean>;
-	maxRetries?: number;
-	baseDelayMs?: number;
-	jitterMs?: number;
-	sleep?: (ms: number) => Promise<void>;
-	logger?: Pick<Console, "error" | "warn">;
-}
 
 const RETRYABLE_ERROR_NAMES = new Set([
 	"rate_limit_exceeded",
@@ -223,7 +162,9 @@ async function defaultIsEmailSuppressed(email: string): Promise<boolean> {
 /**
  * Creates a transactional email sender service with explicit `{ data, error }` handling and bounded retries.
  */
-export function createEmailSenderService(deps: EmailSenderServiceDeps = {}) {
+export function createEmailSenderService(
+	deps: EmailSenderServiceDeps = {},
+): EmailSenderService {
 	const getClient = deps.getClient ?? getResendClient;
 	const getFromEmail = deps.getFromEmail ?? getDefaultFromEmail;
 	const checkSuppressed = deps.isEmailSuppressed ?? defaultIsEmailSuppressed;

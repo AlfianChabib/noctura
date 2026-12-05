@@ -21,7 +21,11 @@ import {
 	sizeGuides,
 	stockMovements,
 } from "@/db/schema/catalog";
-import type { CatalogActor, CatalogServiceDeps } from "@/server/types/catalog";
+import type {
+	CatalogActor,
+	CatalogService,
+	CatalogServiceDeps,
+} from "@/server/types/catalog";
 import type {
 	AdminCatalogFilter,
 	CatalogFilter,
@@ -53,7 +57,9 @@ import {
 } from "../lib/catalog-helpers";
 import { buildPaginationMeta } from "../lib/query-utils";
 
-export function createCatalogService(deps: CatalogServiceDeps = {}) {
+export function createCatalogService(
+	deps: CatalogServiceDeps = {},
+): CatalogService {
 	const database = deps.db ?? db;
 
 	return {
@@ -1143,7 +1149,3 @@ export function createCatalogService(deps: CatalogServiceDeps = {}) {
 }
 
 export const catalogService = createCatalogService();
-export type CatalogService = ReturnType<typeof createCatalogService>;
-export type ProductDetail = Awaited<
-	ReturnType<CatalogService["getProductBySlug"]>
->;
