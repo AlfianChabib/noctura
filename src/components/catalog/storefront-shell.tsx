@@ -1,12 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import { Heart, Menu, Moon, Search, ShoppingBag, Sun, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import type * as React from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
 	buildLoginRedirectHref,
 	StorefrontAuthControl,
 } from "@/components/catalog/storefront-user-menu";
+import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Input } from "@/components/ui/input";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { authClient } from "@/lib/auth-client";
@@ -71,12 +72,10 @@ export function StorefrontShell({
 	const queryClient = useQueryClient();
 	const router = useRouter();
 	const location = useLocation();
-	const [isDark, setIsDark] = useState(false);
 	const searchInputRef = useRef<HTMLInputElement | null>(null);
 
 	useEffect(() => {
 		setMounted(true);
-		setIsDark(document.documentElement.classList.contains("dark"));
 	}, []);
 
 	useEffect(() => {
@@ -124,14 +123,6 @@ export function StorefrontShell({
 		} finally {
 			setIsSigningOut(false);
 		}
-	};
-
-	const toggleTheme = () => {
-		setIsDark((prev) => {
-			const next = !prev;
-			document.documentElement.classList.toggle("dark", next);
-			return next;
-		});
 	};
 
 	useEffect(() => {
@@ -193,20 +184,7 @@ export function StorefrontShell({
 					</nav>
 
 					<div className="flex items-center gap-1 sm:gap-2 shrink-0">
-						<button
-							type="button"
-							onClick={toggleTheme}
-							aria-label={
-								isDark ? "Switch to light mode" : "Switch to dark mode"
-							}
-							className="inline-flex size-9 sm:size-10 items-center justify-center rounded-none text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-						>
-							{isDark ? (
-								<Sun className="h-4 w-4 stroke-[1.5]" />
-							) : (
-								<Moon className="h-4 w-4 stroke-[1.5]" />
-							)}
-						</button>
+						<ThemeToggle />
 
 						<button
 							type="button"

@@ -16,6 +16,7 @@ import {
 	renderStaffNavIcon,
 	StorefrontAuthControl,
 } from "@/components/catalog/storefront-user-menu";
+import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import {
 	Sheet,
@@ -152,6 +153,7 @@ function AdminLayout() {
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0">
+						<ThemeToggle />
 						<StorefrontAuthControl
 							mounted
 							user={{ ...user, role }}
