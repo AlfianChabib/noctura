@@ -5,15 +5,17 @@ import {
 	Boxes,
 	Clock,
 	Headphones,
-	type LucideIcon,
 	Package,
 	Plus,
-	RefreshCw,
 	ShieldCheck,
 	Store,
 	Truck,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+	DashboardKpiCard,
+	type KpiCardConfig,
+} from "@/components/admin/dashboard-kpi-card";
+import { WorkQueueCard } from "@/components/admin/work-queue-card";
 import { getUserDisplayName } from "@/components/catalog/storefront-user-menu";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import {
@@ -22,13 +24,6 @@ import {
 } from "@/components/orders/rma-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
 import {
 	formatDsrKpiSubtitle,
 	formatDsrRemainingLabel,
@@ -41,7 +36,6 @@ import {
 	getDsrKpiTone,
 	getInventoryKpiTone,
 	getReturnsTargetTab,
-	type KpiTone,
 	selectPriorityStockAlerts,
 } from "@/lib/admin/dashboard-kpi";
 import { formatIdr } from "@/lib/format";
@@ -738,270 +732,5 @@ function AdminDashboardPage() {
 				)}
 			</section>
 		</div>
-	);
-}
-
-type KpiLinkTarget =
-	| { to: "/admin/orders"; search: { status: "paid" | "shipped" } }
-	| { to: "/admin/inventory"; search: { stockStatus: "low_stock" } }
-	| { to: "/admin/returns"; search: { tab: "requested" | "item_shipped_back" } }
-	| { to: "/admin/privacy" }
-	| { to: "/admin/products"; search: { status: "published" } };
-
-interface KpiCardConfig {
-	id: string;
-	label: string;
-	icon: LucideIcon;
-	value: number;
-	subtitle: string;
-	tone: KpiTone;
-	isLoading: boolean;
-	isError: boolean;
-	onRetry: () => void;
-	target: KpiLinkTarget;
-}
-
-const KPI_TONE_STYLES: Record<
-	KpiTone,
-	{
-		container: string;
-		label: string;
-		value: string;
-		subtitle: string;
-	}
-> = {
-	neutral: {
-		container: "border-border bg-card hover:border-foreground/40",
-		label: "text-muted-foreground",
-		value: "text-foreground",
-		subtitle: "text-muted-foreground",
-	},
-	info: {
-		container: "border-blue-500/35 bg-blue-500/5 hover:border-blue-500/65",
-		label: "text-blue-700 dark:text-blue-400",
-		value: "text-blue-700 dark:text-blue-400",
-		subtitle: "text-blue-700/80 dark:text-blue-400/80",
-	},
-	warning: {
-		container: "border-amber-500/40 bg-amber-500/5 hover:border-amber-500/70",
-		label: "text-amber-700 dark:text-amber-400",
-		value: "text-amber-700 dark:text-amber-400",
-		subtitle: "text-amber-700/80 dark:text-amber-400/80",
-	},
-	danger: {
-		container:
-			"border-destructive/45 bg-destructive/5 hover:border-destructive/75",
-		label: "text-destructive",
-		value: "text-destructive",
-		subtitle: "text-destructive/85",
-	},
-};
-
-function KpiCardLink({
-	target,
-	className,
-	children,
-}: {
-	target: KpiLinkTarget;
-	className: string;
-	children: ReactNode;
-}) {
-	switch (target.to) {
-		case "/admin/orders":
-			return (
-				<Link to="/admin/orders" search={target.search} className={className}>
-					{children}
-				</Link>
-			);
-		case "/admin/inventory":
-			return (
-				<Link
-					to="/admin/inventory"
-					search={target.search}
-					className={className}
-				>
-					{children}
-				</Link>
-			);
-		case "/admin/returns":
-			return (
-				<Link to="/admin/returns" search={target.search} className={className}>
-					{children}
-				</Link>
-			);
-		case "/admin/products":
-			return (
-				<Link to="/admin/products" search={target.search} className={className}>
-					{children}
-				</Link>
-			);
-		case "/admin/privacy":
-			return (
-				<Link to="/admin/privacy" className={className}>
-					{children}
-				</Link>
-			);
-	}
-}
-
-function DashboardKpiCard({ card }: { card: KpiCardConfig }) {
-	const Icon = card.icon;
-	const tone = KPI_TONE_STYLES[card.tone];
-
-	if (card.isError) {
-		return (
-			<div className="border border-destructive/40 bg-destructive/5 p-4 min-h-31 flex flex-col justify-between gap-3">
-				<div className="flex items-center justify-between gap-2 text-destructive">
-					<span className="text-[11px] font-medium uppercase tracking-wider">
-						{card.label}
-					</span>
-					<Icon className="h-3.5 w-3.5 shrink-0" />
-				</div>
-				<div className="space-y-2">
-					<p className="text-xs text-destructive/90">
-						Gagal memuat metrik live.
-					</p>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={card.onRetry}
-						className="h-7 px-2.5 text-[11px]"
-					>
-						<RefreshCw className="h-3 w-3" />
-						<span>Muat ulang</span>
-					</Button>
-				</div>
-			</div>
-		);
-	}
-
-	return (
-		<KpiCardLink
-			target={card.target}
-			className={cn(
-				"group border p-4 min-h-31 flex flex-col justify-between transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-				card.isLoading
-					? "border-border bg-card hover:border-border"
-					: tone.container,
-			)}
-		>
-			<div
-				className={cn(
-					"flex items-center justify-between gap-2",
-					card.isLoading ? "text-muted-foreground" : tone.label,
-				)}
-			>
-				<span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider">
-					<Icon className="h-3.5 w-3.5 shrink-0" />
-					<span>{card.label}</span>
-				</span>
-				<ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-60 transition-transform duration-150 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-			</div>
-
-			{card.isLoading ? (
-				<div className="mt-3 space-y-2" aria-busy="true">
-					<div className="h-8 w-16 bg-muted animate-pulse" />
-					<div className="h-3.5 w-40 bg-muted animate-pulse" />
-				</div>
-			) : (
-				<div className="mt-3">
-					<p
-						className={cn(
-							"font-mono tabular-nums text-2xl sm:text-3xl font-semibold tracking-tight leading-none",
-							tone.value,
-						)}
-					>
-						{card.value}
-					</p>
-					<p className={cn("text-xs mt-2 leading-snug", tone.subtitle)}>
-						{card.subtitle}
-					</p>
-				</div>
-			)}
-		</KpiCardLink>
-	);
-}
-
-interface WorkQueueCardProps {
-	title: string;
-	description: string;
-	headerAction: ReactNode;
-	isLoading: boolean;
-	isError: boolean;
-	errorMessage: string;
-	onRetry: () => void;
-	isEmpty?: boolean;
-	emptyState?: ReactNode;
-	className?: string;
-	children: ReactNode;
-}
-
-function WorkQueueCard({
-	title,
-	description,
-	headerAction,
-	isLoading,
-	isError,
-	errorMessage,
-	onRetry,
-	isEmpty = false,
-	emptyState,
-	className,
-	children,
-}: WorkQueueCardProps) {
-	return (
-		<Card className={cn("border border-border bg-card p-4 sm:p-5", className)}>
-			<CardHeader className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-				<div className="space-y-1">
-					<CardTitle className="text-base font-semibold tracking-tight">
-						{title}
-					</CardTitle>
-					<CardDescription>{description}</CardDescription>
-				</div>
-				<div className="shrink-0 self-start">{headerAction}</div>
-			</CardHeader>
-			<CardContent className="pt-4">
-				{isLoading ? (
-					<div
-						className="border border-border divide-y divide-border"
-						aria-busy="true"
-					>
-						<div className="p-3 space-y-2">
-							<div className="h-4 w-44 bg-muted animate-pulse" />
-							<div className="h-3 w-64 bg-muted animate-pulse" />
-						</div>
-						<div className="p-3 space-y-2">
-							<div className="h-4 w-40 bg-muted animate-pulse" />
-							<div className="h-3 w-56 bg-muted animate-pulse" />
-						</div>
-						<div className="p-3 space-y-2">
-							<div className="h-4 w-48 bg-muted animate-pulse" />
-							<div className="h-3 w-52 bg-muted animate-pulse" />
-						</div>
-					</div>
-				) : isError ? (
-					<div className="border border-destructive/40 bg-destructive/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-						<p className="text-xs text-destructive/90">{errorMessage}</p>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={onRetry}
-							className="h-7 px-2.5 text-[11px] shrink-0 self-start sm:self-auto"
-						>
-							<RefreshCw className="h-3 w-3" />
-							<span>Muat ulang</span>
-						</Button>
-					</div>
-				) : isEmpty ? (
-					<div className="border border-dashed border-border p-5 text-center">
-						{emptyState}
-					</div>
-				) : (
-					children
-				)}
-			</CardContent>
-		</Card>
 	);
 }

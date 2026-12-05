@@ -1,12 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import {
-	ArrowLeft,
-	Check,
-	ChevronRight,
-	ShieldCheck,
-	Truck,
-} from "lucide-react";
+import { Check, ChevronRight, ShieldCheck, Truck } from "lucide-react";
 import {
 	lazy,
 	Suspense,
@@ -17,6 +11,7 @@ import {
 } from "react";
 import { ColorSwatchPicker } from "@/components/catalog/color-swatch-picker";
 import { ProductGallery } from "@/components/catalog/product-gallery";
+import { ProductNotFoundPage } from "@/components/catalog/product-not-found";
 import { SizeSelector } from "@/components/catalog/size-selector";
 import { StorefrontShell } from "@/components/catalog/storefront-shell";
 import { WishlistButton } from "@/components/catalog/wishlist-button";
@@ -74,48 +69,6 @@ export const Route = createFileRoute("/products/$slug")({
 	notFoundComponent: ProductNotFoundPage,
 	component: ProductDetailPage,
 });
-
-function ProductNotFoundPage() {
-	const [searchDraft, setSearchDraft] = useState("");
-	const navigate = Route.useNavigate();
-
-	return (
-		<StorefrontShell
-			searchValue={searchDraft}
-			onSearchChange={setSearchDraft}
-			onSearchSubmit={(query) => {
-				const trimmed = query.trim();
-				void navigate({
-					to: "/products",
-					search: trimmed ? { search: trimmed } : {},
-				});
-			}}
-		>
-			<section className="mx-auto flex max-w-360 flex-col items-center justify-center px-4 py-24 text-center sm:px-8 lg:px-12">
-				<div className="max-w-md space-y-5 border border-border p-10">
-					<p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-						404 · Piece Unavailable
-					</p>
-					<h1 className="font-display text-2xl font-medium tracking-[-0.02em] text-foreground">
-						Product Not Found
-					</h1>
-					<p className="text-xs leading-relaxed text-muted-foreground">
-						This garment is no longer available or is currently archived from
-						our storefront catalog.
-					</p>
-					<div className="pt-2">
-						<Button asChild variant="outline" size="sm">
-							<Link to="/products" search={{}}>
-								<ArrowLeft className="h-3.5 w-3.5 stroke-[1.5]" />
-								<span>Browse Catalog</span>
-							</Link>
-						</Button>
-					</div>
-				</div>
-			</section>
-		</StorefrontShell>
-	);
-}
 
 function ProductDetailPage() {
 	const { slug } = Route.useParams();

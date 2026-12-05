@@ -1,14 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
-	AlertTriangle,
 	CheckCircle2,
-	Clock,
 	Download,
 	FileKey2,
 	KeyRound,
 	Loader2,
 	RefreshCw,
-	ShieldAlert,
 	ShieldCheck,
 	Unlock,
 } from "lucide-react";
@@ -18,6 +15,10 @@ import {
 	type ConsentValuesState,
 	createInitialConsentValues,
 } from "@/components/privacy/consent-checkboxes";
+import {
+	DSR_STATUS_LABELS,
+	DsrSlaBadge,
+} from "@/components/privacy/dsr-sla-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,10 +43,7 @@ import {
 import {
 	ACTIVE_PRIVACY_POLICY_VERSION,
 	type ConsentType,
-	type DsrRequestDto,
 	type DsrRequestType,
-	type DsrSlaState,
-	type DsrStatus,
 	type EncryptedPortabilityBundle,
 } from "@/shared/schemas/privacy";
 import {
@@ -113,53 +111,6 @@ const CONSENT_TYPE_LABELS: Record<ConsentType, string> = {
 	marketing_email: "Marketing Email",
 	marketing_wa: "Marketing WhatsApp",
 };
-
-const DSR_STATUS_LABELS: Record<DsrStatus, string> = {
-	submitted: "Diajukan",
-	verifying: "Verifikasi Identitas",
-	in_progress: "Diproses DPO",
-	completed: "Selesai",
-	rejected: "Ditolak",
-};
-
-function DsrSlaBadge({ ticket }: { ticket: DsrRequestDto }) {
-	const state: DsrSlaState = ticket.slaState;
-	if (state === "resolved") {
-		return (
-			<Badge variant="secondary" className="font-mono text-[10px] uppercase">
-				Selesai ({DSR_STATUS_LABELS[ticket.status]})
-			</Badge>
-		);
-	}
-	if (state === "breached") {
-		return (
-			<Badge variant="danger" className="font-mono text-[10px] uppercase gap-1">
-				<ShieldAlert className="h-3 w-3" />
-				<span>SLA Terlewati ({ticket.remainingHours}j)</span>
-			</Badge>
-		);
-	}
-	if (state === "warning_24h") {
-		return (
-			<Badge
-				variant="warning"
-				className="font-mono text-[10px] uppercase gap-1"
-			>
-				<AlertTriangle className="h-3 w-3" />
-				<span>Urgent H-24j · Sisa {ticket.remainingHours} jam</span>
-			</Badge>
-		);
-	}
-	return (
-		<Badge
-			variant="outline"
-			className="font-mono text-[10px] uppercase gap-1 text-foreground"
-		>
-			<Clock className="h-3 w-3" />
-			<span>SLA 72j · Sisa {ticket.remainingHours} jam</span>
-		</Badge>
-	);
-}
 
 function downloadJsonFile(filename: string, data: unknown) {
 	const blob = new Blob([JSON.stringify(data, null, 2)], {
