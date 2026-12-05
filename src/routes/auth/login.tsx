@@ -1,7 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowLeft, Lock } from "lucide-react";
 import { useState } from "react";
-import { SignInForm } from "@/components/auth/sign-in-form";
+import {
+	SignInForm,
+	type SignInSuccessResult,
+} from "@/components/auth/sign-in-form";
 import { SignUpForm } from "@/components/auth/sign-up-form";
 import {
 	Card,
@@ -10,7 +13,11 @@ import {
 	CardHeader,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { sanitizeRedirectPath } from "@/shared/utils/redirect";
+import { getSessionFn } from "@/server/auth-helpers";
+import {
+	resolvePostLoginRedirect,
+	sanitizeRedirectPath,
+} from "@/shared/utils/redirect";
 
 interface LoginSearchParams {
 	redirect?: string;
@@ -30,6 +37,17 @@ export const Route = createFileRoute("/auth/login")({
 			mode: search.mode === "register" ? "register" : "signin",
 		};
 	},
+	beforeLoad: async ({ search }) => {
+		const session = await getSessionFn();
+		if (!session?.user || session.user.banned || session.user.deletedAt) {
+			return;
+		}
+		const target = resolvePostLoginRedirect({
+			role: session.user.role,
+			redirect: search.redirect,
+		});
+		throw redirect({ href: target });
+	},
 	component: LoginPage,
 });
 
@@ -39,8 +57,11 @@ function LoginPage() {
 		initialMode ?? "signin",
 	);
 
-	const handleSignInSuccess = () => {
-		const target = sanitizeRedirectPath(redirectUrl) ?? "/";
+	const handleSignInSuccess = (result: SignInSuccessResult) => {
+		const target = resolvePostLoginRedirect({
+			role: result.user?.role,
+			redirect: redirectUrl,
+		});
 		window.location.href = target;
 	};
 

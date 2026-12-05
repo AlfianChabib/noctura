@@ -2,14 +2,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { AnimatePresence } from "framer-motion";
 import { Heart, Lock } from "lucide-react";
-import { SignInForm } from "@/components/auth/sign-in-form";
+import {
+	SignInForm,
+	type SignInSuccessResult,
+} from "@/components/auth/sign-in-form";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { isStaffRole } from "@/lib/auth-access";
 import { wishlistKeys } from "@/lib/queries/wishlist";
+import { resolvePostLoginRedirect } from "@/shared/utils/redirect";
 import { authModalActions, useAuthModalStore } from "@/store/auth-modal.store";
 import { toastActions } from "@/store/toast.store";
 
@@ -22,8 +27,16 @@ export function AuthPromptModal() {
 	const router = useRouter();
 	const location = useLocation();
 
-	const handleSignInSuccess = async () => {
+	const handleSignInSuccess = async (result: SignInSuccessResult) => {
 		authModalActions.close();
+		if (isStaffRole(result.user?.role)) {
+			const target = resolvePostLoginRedirect({
+				role: result.user?.role,
+				redirect: redirectPath,
+			});
+			window.location.href = target;
+			return;
+		}
 		await queryClient.invalidateQueries({ queryKey: wishlistKeys.all });
 		await router.invalidate();
 		toastActions.success(

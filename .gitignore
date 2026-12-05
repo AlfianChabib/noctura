@@ -13,6 +13,7 @@ __unconfig*
 todos.json
 .idea/
 .task/
+.products/
 
 # OS files
 .DS_Store

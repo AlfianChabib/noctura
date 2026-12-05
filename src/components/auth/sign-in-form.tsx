@@ -8,12 +8,23 @@ import {
 	validateSignInWithZod,
 } from "./sign-in-form-config";
 
+export interface SignInSuccessUser {
+	id?: string;
+	email?: string;
+	name?: string | null;
+	role?: string | null;
+}
+
+export interface SignInSuccessResult {
+	user?: SignInSuccessUser | null;
+}
+
 export interface SignInFormProps {
 	idPrefix?: string;
 	submitLabel?: string;
 	pendingLabel?: string;
 	submitClassName?: string;
-	onSuccess?: () => void | Promise<void>;
+	onSuccess?: (result: SignInSuccessResult) => void | Promise<void>;
 }
 
 export function SignInForm({
@@ -46,7 +57,13 @@ export function SignInForm({
 					return;
 				}
 
-				await onSuccess?.();
+				let signedInUser: SignInSuccessUser | null = res.data?.user ?? null;
+				if (signedInUser?.role == null) {
+					const sessionRes = await authClient.getSession();
+					signedInUser = sessionRes.data?.user ?? signedInUser;
+				}
+
+				await onSuccess?.({ user: signedInUser });
 			} catch (err: unknown) {
 				setServerError(
 					err instanceof Error ? err.message : "An unexpected error occurred.",
