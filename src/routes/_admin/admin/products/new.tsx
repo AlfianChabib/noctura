@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProductForm } from "@/components/admin/product-form";
-import { createEmptyProductFormValues } from "@/components/admin/product-form-config";
+import { createEmptyProductFormValues } from "@/lib/forms/admin-product";
 import {
 	categoriesQueryOptions,
 	collectionsQueryOptions,

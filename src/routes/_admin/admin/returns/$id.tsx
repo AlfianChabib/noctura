@@ -22,18 +22,18 @@ import {
 	ImageUpload,
 	type ImageUploadValue,
 } from "@/components/common/image-upload";
-import {
-	getRmaReasonCodeLabel,
-	getRmaRequestTypeLabel,
-	RmaStatusBadge,
-} from "@/components/orders/rma-status-badge";
+import { RmaStatusBadge } from "@/components/orders/rma-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatIdr } from "@/lib/format";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
+import {
+	getRmaReasonCodeLabel,
+	getRmaRequestTypeLabel,
+} from "@/lib/orders/rma";
 import {
 	adminReturnDetailQueryOptions,
 	useAdminReturnDetailQuery,
@@ -43,11 +43,6 @@ import {
 } from "@/lib/queries/admin-refunds";
 import { ReturnApiError } from "@/lib/queries/returns";
 import { toastActions } from "@/store/toast.store";
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
 
 export const Route = createFileRoute("/_admin/admin/returns/$id")({
 	loader: async ({ context, params }) => {
@@ -246,7 +241,7 @@ function AdminReturnDetailPage() {
 						<span>
 							Diajukan:{" "}
 							<span className="font-mono">
-								{DATE_TIME_FORMATTER.format(new Date(rma.createdAt))}
+								{formatDateTimeId(rma.createdAt)}
 							</span>
 						</span>
 					</div>

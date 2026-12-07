@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useMemo, useState } from "react";
+import { filterMediaByColor } from "@/lib/catalog/pdp";
 import {
 	buildFashionImageUrl,
 	buildFashionLqipUrl,
@@ -13,35 +14,6 @@ export interface ProductGalleryProps {
 	media: StorefrontProductDetail["media"];
 	selectedColorName: string;
 	productName: string;
-}
-
-type GalleryItem = StorefrontProductDetail["media"][number];
-
-/**
- * Resolves the media items for the selected color without triggering any
- * network request: color-specific media first, then general untagged media,
- * then full product media as a last resort.
- */
-export function filterMediaByColor(
-	media: readonly GalleryItem[],
-	selectedColorName: string,
-): GalleryItem[] {
-	const normalizedColor = selectedColorName.trim().toLowerCase();
-	if (normalizedColor) {
-		const colorMatches = media.filter(
-			(item) => item.colorName?.trim().toLowerCase() === normalizedColor,
-		);
-		if (colorMatches.length > 0) {
-			return colorMatches;
-		}
-	}
-
-	const neutralMedia = media.filter((item) => !item.colorName);
-	if (neutralMedia.length > 0) {
-		return neutralMedia;
-	}
-
-	return [...media];
 }
 
 export function ProductGallery({

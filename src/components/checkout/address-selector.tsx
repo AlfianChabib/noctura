@@ -8,7 +8,7 @@ import {
 	Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { FormFieldShell } from "@/components/form";
+import { FormFieldShell, withForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useDestinationSearch } from "@/hooks/use-destination-search";
+import { checkoutFormOpts } from "@/lib/forms/checkout";
+import { formatFieldErrors } from "@/lib/forms/validation";
 import {
 	useDeleteAddressMutation,
 	useSetDefaultAddressMutation,
@@ -23,13 +25,8 @@ import {
 import { cn } from "@/lib/utils";
 import type { UserAddressDto } from "@/shared/schemas/address";
 import type { ShippingDestination } from "@/shared/schemas/shipping";
-import {
-	checkoutFormOpts,
-	formatFieldErrors,
-	withCheckoutForm,
-} from "./checkout-form-config";
 
-export const AddressSelector = withCheckoutForm({
+export const AddressSelector = withForm({
 	...checkoutFormOpts,
 	props: {
 		addresses: [] as readonly UserAddressDto[],

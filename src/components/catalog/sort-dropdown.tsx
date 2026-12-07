@@ -5,17 +5,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { CATALOG_SORT_LABELS } from "@/lib/catalog/plp";
 import {
 	CATALOG_SORT_OPTIONS,
 	type CatalogSortOption,
 } from "@/shared/schemas/catalog";
-
-const SORT_LABELS: Record<CatalogSortOption, string> = {
-	newest: "New Arrivals",
-	popularity: "Most Popular",
-	price_asc: "Price: Low to High",
-	price_desc: "Price: High to Low",
-};
 
 export interface SortDropdownProps {
 	value: CatalogSortOption;
@@ -55,7 +49,7 @@ export function SortDropdown({
 							value={option}
 							className="text-xs font-mono uppercase tracking-[0.04em]"
 						>
-							{SORT_LABELS[option]}
+							{CATALOG_SORT_LABELS[option]}
 						</SelectItem>
 					))}
 				</SelectContent>

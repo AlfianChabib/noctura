@@ -11,7 +11,7 @@ import { CATALOG_PRODUCTS, HERO_MEDIA } from "@/data/catalog";
 import { useCartCount, useGuestCartItems } from "@/hooks/use-cart-count";
 import { buildFashionImageUrl, buildFashionSrcSet } from "@/lib/imagekit";
 import { buildProductHeadMetadata } from "@/lib/seo/product-seo";
-import { buildHomeHeadMetadata } from "@/routes/index";
+import { buildHomeHeadMetadata } from "@/lib/seo/storefront-seo";
 import { guestCartActions, useGuestCartStore } from "@/store/guest-cart.store";
 
 function CartHydrationProbe() {

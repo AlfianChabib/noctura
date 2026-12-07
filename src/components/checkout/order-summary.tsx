@@ -1,12 +1,14 @@
 import { AlertTriangle, Lock, ShieldCheck } from "lucide-react";
-import {
-	ConsentCheckboxes,
-	type ConsentValuesState,
-	createInitialConsentValues,
-} from "@/components/privacy/consent-checkboxes";
+import { withForm } from "@/components/form";
+import { ConsentCheckboxes } from "@/components/privacy/consent-checkboxes";
 import { Badge } from "@/components/ui/badge";
 import { formatIdr } from "@/lib/format";
+import { checkoutFormOpts } from "@/lib/forms/checkout";
 import { buildFashionImageUrl } from "@/lib/imagekit";
+import {
+	type ConsentValuesState,
+	createInitialConsentValues,
+} from "@/lib/privacy/consents";
 import { cn } from "@/lib/utils";
 import type { UserCartItemDetail } from "@/shared/schemas/cart";
 import type { InsufficientStockVariant } from "@/shared/schemas/checkout";
@@ -16,9 +18,8 @@ import type {
 	ShippingWeightSummary,
 } from "@/shared/schemas/shipping";
 import type { VoucherValidateResponse } from "@/shared/schemas/voucher";
-import { checkoutFormOpts, withCheckoutForm } from "./checkout-form-config";
 
-export const OrderSummary = withCheckoutForm({
+export const OrderSummary = withForm({
 	...checkoutFormOpts,
 	props: {
 		items: [] as readonly UserCartItemDetail[],

@@ -13,9 +13,6 @@ import {
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
-	buildLoginRedirectHref,
-	getUserDisplayName,
-	getUserInitials,
 	renderClientNavIcon,
 	renderStaffNavIcon,
 	StorefrontAuthControl,
@@ -45,6 +42,11 @@ import { cartKeys } from "@/lib/queries/cart";
 import { useWishlistQuery, wishlistKeys } from "@/lib/queries/wishlist";
 import { getRoleNavigationConfig } from "@/lib/role-navigation";
 import type { CountryConfig } from "@/lib/storeLogic";
+import {
+	buildLoginRedirectHref,
+	getUserDisplayName,
+	getUserInitials,
+} from "@/lib/user-display";
 import { cn } from "@/lib/utils";
 import { toastActions } from "@/store/toast.store";
 

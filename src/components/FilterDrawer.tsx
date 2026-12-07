@@ -19,37 +19,17 @@ import {
 } from "@/components/ui/sheet";
 import type { Product, ProductCategory } from "@/data/catalog";
 import {
+	FILTER_DRAWER_AVAILABLE_CATEGORIES,
+	FILTER_DRAWER_AVAILABLE_COLORS,
+	FILTER_DRAWER_AVAILABLE_MATERIALS,
+	FILTER_DRAWER_AVAILABLE_SIZES,
+} from "@/lib/catalog/plp";
+import {
 	type FacetFilterOptions,
 	getProductMaterial,
 	type SortOption,
 } from "@/lib/storeLogic";
 import { cn } from "@/lib/utils";
-
-const AVAILABLE_MATERIALS = [
-	"Virgin Wool",
-	"Cashmere",
-	"Organic Cotton",
-	"Leather",
-	"Cotton Gabardine",
-];
-
-const AVAILABLE_SIZES = ["XS", "S", "M", "L", "XL", "One Size"];
-
-const AVAILABLE_COLORS = [
-	{ name: "Black", hex: "#121212" },
-	{ name: "Charcoal", hex: "#383838" },
-	{ name: "Stone", hex: "#C7C3BC" },
-	{ name: "White", hex: "#FAFAFA" },
-	{ name: "Slate", hex: "#393E41" },
-];
-
-const AVAILABLE_CATEGORIES: ProductCategory[] = [
-	"Outerwear",
-	"Knitwear",
-	"Women",
-	"Men",
-	"Accessories",
-];
 
 interface FilterDrawerProps {
 	open: boolean;
@@ -302,7 +282,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
 									</AccordionTrigger>
 									<AccordionContent>
 										<div className="space-y-2.5 pt-1">
-											{AVAILABLE_CATEGORIES.map((cat) => {
+											{FILTER_DRAWER_AVAILABLE_CATEGORIES.map((cat) => {
 												const isChecked =
 													facets.categories?.includes(cat) || false;
 												const count = getCategoryCount(cat);
@@ -342,7 +322,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
 									</AccordionTrigger>
 									<AccordionContent>
 										<div className="space-y-2.5 pt-1">
-											{AVAILABLE_MATERIALS.map((mat) => {
+											{FILTER_DRAWER_AVAILABLE_MATERIALS.map((mat) => {
 												const isChecked =
 													facets.materials?.includes(mat) || false;
 												const count = getMaterialCount(mat);
@@ -382,7 +362,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
 									</AccordionTrigger>
 									<AccordionContent>
 										<div className="grid grid-cols-3 gap-2 pt-1">
-											{AVAILABLE_SIZES.map((size) => {
+											{FILTER_DRAWER_AVAILABLE_SIZES.map((size) => {
 												const isChecked = facets.sizes?.includes(size) || false;
 												const count = getSizeCount(size);
 												return (
@@ -423,7 +403,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
 									</AccordionTrigger>
 									<AccordionContent>
 										<div className="space-y-2.5 pt-1">
-											{AVAILABLE_COLORS.map((col) => {
+											{FILTER_DRAWER_AVAILABLE_COLORS.map((col) => {
 												const isChecked =
 													facets.colors?.includes(col.name) || false;
 												const count = getColorCount(col.name);

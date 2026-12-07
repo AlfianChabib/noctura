@@ -1,5 +1,6 @@
 import { Grid3X3, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { withForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,31 +14,17 @@ import {
 	PRESET_COLORS,
 	PRESET_SIZES,
 } from "@/lib/admin/variant-matrix";
+import { parseNonNegativeIntInput, parsePositiveIntInput } from "@/lib/format";
+import { productFormOpts } from "@/lib/forms/admin-product";
+import { formatFieldErrors } from "@/lib/forms/validation";
 import { checkVariantSkuAvailability } from "@/lib/queries/admin-catalog";
 import { cn } from "@/lib/utils";
 import {
 	HEX_COLOR_REGEX,
 	type ProductVariantAdminInput,
 } from "@/shared/schemas/catalog";
-import {
-	formatFieldErrors,
-	productFormOpts,
-	withProductForm,
-} from "./product-form-config";
 
-function parsePositiveIntInput(raw: string): number | undefined {
-	if (!raw.trim()) return undefined;
-	const parsed = Number.parseInt(raw, 10);
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-}
-
-function parseNonNegativeIntInput(raw: string): number | undefined {
-	if (!raw.trim()) return undefined;
-	const parsed = Number.parseInt(raw, 10);
-	return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
-}
-
-export const VariantMatrixEditor = withProductForm({
+export const VariantMatrixEditor = withForm({
 	...productFormOpts,
 	props: {
 		productId: undefined as string | undefined,
@@ -584,7 +571,7 @@ export const VariantMatrixEditor = withProductForm({
 	},
 });
 
-const VariantMatrixRow = withProductForm({
+const VariantMatrixRow = withForm({
 	...productFormOpts,
 	props: {
 		index: 0,

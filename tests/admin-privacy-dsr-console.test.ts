@@ -5,15 +5,13 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { testClient } from "hono/testing";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-	computeRealtimeDsrCountdown,
-	DsrTimerBadge,
-} from "@/components/admin/dsr-timer-badge";
+import { DsrTimerBadge } from "@/components/admin/dsr-timer-badge";
 import type { Role } from "@/lib/auth-access";
 import {
 	toAdminPrivacyQuery,
 	validateAdminPrivacySearch,
 } from "@/lib/params/admin-privacy";
+import { computeRealtimeDsrCountdown } from "@/lib/privacy/dsr";
 import { app as mainApp } from "@/server/app";
 import { type AuthEnv, requireRole } from "@/server/middleware/auth";
 import { errorHandler } from "@/server/middleware/error-handler";

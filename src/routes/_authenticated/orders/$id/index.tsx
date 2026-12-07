@@ -13,13 +13,12 @@ import {
 import { useState } from "react";
 import { InvoiceView } from "@/components/orders/invoice-view";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
-import {
-	getRmaRequestTypeLabel,
-	RmaStatusBadge,
-} from "@/components/orders/rma-status-badge";
+import { RmaStatusBadge } from "@/components/orders/rma-status-badge";
 import { WaybillTracker } from "@/components/orders/waybill-tracker";
 import { Button } from "@/components/ui/button";
 import { useMidtransSnap } from "@/hooks/use-midtrans-snap";
+import { formatDateMediumId } from "@/lib/format";
+import { getRmaRequestTypeLabel } from "@/lib/orders/rma";
 import { useRetryPaymentMutation } from "@/lib/queries/checkout";
 import {
 	orderDetailQueryOptions,
@@ -247,10 +246,8 @@ function OrderDetailAndInvoicePage() {
 					{returnWindow.eligible && returnWindow.deadlineAt && (
 						<p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 shrink-0">
 							Jendela retur H+7 aktif s.d.{" "}
-							{returnWindow.deadlineAt.toLocaleDateString("id-ID", {
-								dateStyle: "medium",
-							})}{" "}
-							({returnWindow.remainingDays} hari tersisa)
+							{formatDateMediumId(returnWindow.deadlineAt)} (
+							{returnWindow.remainingDays} hari tersisa)
 						</p>
 					)}
 				</div>

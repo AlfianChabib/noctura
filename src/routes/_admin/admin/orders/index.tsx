@@ -4,10 +4,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import {
@@ -36,7 +32,13 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { formatIdr } from "@/lib/format";
+import {
+	ADMIN_ORDER_TAB_LABELS,
+	orderTableSortingToApiSort,
+	sortToOrderTableSorting,
+} from "@/lib/admin/orders";
+import { adminSortPaginateTableFeatures } from "@/lib/admin/table-helpers";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
 import {
 	adminOrdersSearchParsers,
 	toAdminOrdersFilter,
@@ -48,79 +50,13 @@ import {
 	useStartOrderPackingMutation,
 } from "@/lib/queries/admin-orders";
 import { cn } from "@/lib/utils";
-import {
-	ADMIN_ORDER_STATUS_TABS,
-	type AdminOrderSortOption,
-	type AdminOrderStatusTab,
-} from "@/shared/schemas/orders";
+import { ADMIN_ORDER_STATUS_TABS } from "@/shared/schemas/orders";
 import { toastActions } from "@/store/toast.store";
 
-const adminOrdersTableFeatures = tableFeatures({
-	rowSortingFeature,
-	rowPaginationFeature,
-});
-
 const columnHelper = createColumnHelper<
-	typeof adminOrdersTableFeatures,
+	typeof adminSortPaginateTableFeatures,
 	AdminOrderRow
 >();
-
-const ADMIN_ORDER_TAB_LABELS: Record<AdminOrderStatusTab, string> = {
-	all: "Semua",
-	paid: "Perlu Dikemas (Paid)",
-	packing: "Sedang Dikemas (Packing)",
-	shipped: "Dalam Pengiriman (Shipped)",
-	completed: "Selesai",
-	cancelled: "Dibatalkan",
-};
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatTimestamp(iso: string | null | undefined): string {
-	if (!iso) return "—";
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return "—";
-	return DATE_TIME_FORMATTER.format(parsed);
-}
-
-function sortToTableSorting(sort: AdminOrderSortOption): SortingState {
-	switch (sort) {
-		case "created_asc":
-			return [{ id: "createdAt", desc: false }];
-		case "paid_desc":
-			return [{ id: "paidAt", desc: true }];
-		case "paid_asc":
-			return [{ id: "paidAt", desc: false }];
-		case "grand_total_desc":
-			return [{ id: "grandTotalIdr", desc: true }];
-		case "grand_total_asc":
-			return [{ id: "grandTotalIdr", desc: false }];
-		case "order_number_asc":
-			return [{ id: "orderNumber", desc: false }];
-		case "order_number_desc":
-			return [{ id: "orderNumber", desc: true }];
-		default:
-			return [{ id: "createdAt", desc: true }];
-	}
-}
-
-function tableSortingToApiSort(sorting: SortingState): AdminOrderSortOption {
-	const first = sorting[0];
-	if (!first) return "created_desc";
-	if (first.id === "orderNumber") {
-		return first.desc ? "order_number_desc" : "order_number_asc";
-	}
-	if (first.id === "paidAt") {
-		return first.desc ? "paid_desc" : "paid_asc";
-	}
-	if (first.id === "grandTotalIdr") {
-		return first.desc ? "grand_total_desc" : "grand_total_asc";
-	}
-	return first.desc ? "created_desc" : "created_asc";
-}
 
 export const Route = createFileRoute("/_admin/admin/orders/")({
 	validateSearch: validateAdminOrdersSearch,
@@ -173,7 +109,7 @@ function AdminOrdersPage() {
 	};
 
 	const sortingState = useMemo(
-		() => sortToTableSorting(filter.sort),
+		() => sortToOrderTableSorting(filter.sort),
 		[filter.sort],
 	);
 
@@ -240,10 +176,12 @@ function AdminOrdersPage() {
 						return (
 							<div className="space-y-0.5 whitespace-nowrap text-xs">
 								<p className="font-mono tabular-nums text-foreground">
-									{item.paidAt ? formatTimestamp(item.paidAt) : "Belum dibayar"}
+									{item.paidAt
+										? formatDateTimeId(item.paidAt)
+										: "Belum dibayar"}
 								</p>
 								<p className="font-mono tabular-nums text-[10px] text-muted-foreground">
-									Order: {formatTimestamp(item.createdAt)}
+									Order: {formatDateTimeId(item.createdAt)}
 								</p>
 							</div>
 						);
@@ -395,7 +333,7 @@ function AdminOrdersPage() {
 	);
 
 	const table = useTable({
-		features: adminOrdersTableFeatures,
+		features: adminSortPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,
@@ -411,7 +349,7 @@ function AdminOrdersPage() {
 			const nextSorting =
 				typeof updater === "function" ? updater(sortingState) : updater;
 			void setParams({
-				sort: tableSortingToApiSort(nextSorting),
+				sort: orderTableSortingToApiSort(nextSorting),
 				page: 1,
 			});
 		},

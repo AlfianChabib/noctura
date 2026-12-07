@@ -8,10 +8,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import {
@@ -40,6 +36,17 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import {
+	ADMIN_DSR_REQUEST_TYPE_FILTER_LABELS,
+	ADMIN_DSR_REQUEST_TYPE_SHORT_LABELS,
+	ADMIN_DSR_SLA_FILTER_LABELS,
+	ADMIN_DSR_STATUS_META,
+	ADMIN_DSR_STATUS_TAB_LABELS,
+	privacyTableSortingToApiSort,
+	sortToPrivacyTableSorting,
+} from "@/lib/admin/privacy";
+import { adminSortPaginateTableFeatures } from "@/lib/admin/table-helpers";
+import { formatDateTimeId } from "@/lib/format";
+import {
 	adminPrivacySearchParsers,
 	toAdminPrivacyQuery,
 	validateAdminPrivacySearch,
@@ -57,106 +64,13 @@ import {
 	type AdminDsrQueueItemDto,
 	type AdminDsrRequestTypeFilter,
 	type AdminDsrSlaFilter,
-	type AdminDsrSortOption,
-	type AdminDsrStatusTab,
-	type DsrRequestType,
-	type DsrStatus,
 } from "@/shared/schemas/privacy";
 import { toastActions } from "@/store/toast.store";
 
-const adminPrivacyTableFeatures = tableFeatures({
-	rowSortingFeature,
-	rowPaginationFeature,
-});
-
 const columnHelper = createColumnHelper<
-	typeof adminPrivacyTableFeatures,
+	typeof adminSortPaginateTableFeatures,
 	AdminDsrQueueItemDto
 >();
-
-const STATUS_TAB_LABELS: Record<AdminDsrStatusTab, string> = {
-	active: "Antrean Aktif",
-	all: "Semua Tiket",
-	submitted: "Diajukan",
-	verifying: "Verifikasi",
-	in_progress: "Diproses DPO",
-	completed: "Selesai",
-	rejected: "Ditolak",
-};
-
-const SLA_FILTER_LABELS: Record<AdminDsrSlaFilter, string> = {
-	all: "Semua Kondisi SLA",
-	healthy: "Aman (> 24 Jam)",
-	warning_24h: "Urgent (≤ 24 Jam)",
-	breached: "SLA Terlewati",
-};
-
-const REQUEST_TYPE_LABELS: Record<DsrRequestType, string> = {
-	access: "Access",
-	rectification: "Rectification",
-	erasure: "Erasure",
-	withdraw_consent: "Withdraw Consent",
-	restriction: "Restriction",
-	portability: "Portability",
-};
-
-const REQUEST_TYPE_FILTER_LABELS: Record<AdminDsrRequestTypeFilter, string> = {
-	all: "Semua Tipe Permintaan",
-	access: "Akses Data (access)",
-	rectification: "Koreksi Data (rectification)",
-	erasure: "Penghapusan (erasure)",
-	portability: "Portabilitas (portability)",
-	withdraw_consent: "Cabut Consent (withdraw_consent)",
-	restriction: "Pembatasan (restriction)",
-};
-
-const DSR_STATUS_META: Record<
-	DsrStatus,
-	{
-		label: string;
-		variant: "info" | "warning" | "success" | "danger" | "secondary";
-	}
-> = {
-	submitted: { label: "Diajukan", variant: "warning" },
-	verifying: { label: "Verifikasi", variant: "info" },
-	in_progress: { label: "Diproses DPO", variant: "info" },
-	completed: { label: "Selesai", variant: "success" },
-	rejected: { label: "Ditolak", variant: "danger" },
-};
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatTimestamp(iso: string | null | undefined): string {
-	if (!iso) return "—";
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return "—";
-	return DATE_TIME_FORMATTER.format(parsed);
-}
-
-function sortToTableSorting(sort: AdminDsrSortOption): SortingState {
-	switch (sort) {
-		case "deadline_desc":
-			return [{ id: "deadlineAt", desc: true }];
-		case "created_desc":
-			return [{ id: "createdAt", desc: true }];
-		case "created_asc":
-			return [{ id: "createdAt", desc: false }];
-		default:
-			return [{ id: "deadlineAt", desc: false }];
-	}
-}
-
-function tableSortingToApiSort(sorting: SortingState): AdminDsrSortOption {
-	const first = sorting[0];
-	if (!first) return "deadline_asc";
-	if (first.id === "createdAt") {
-		return first.desc ? "created_desc" : "created_asc";
-	}
-	return first.desc ? "deadline_desc" : "deadline_asc";
-}
 
 export const Route = createFileRoute("/_admin/admin/privacy/")({
 	beforeLoad: ({ context }) => {
@@ -214,7 +128,7 @@ function AdminPrivacyDsrConsolePage() {
 	};
 
 	const sortingState = useMemo(
-		() => sortToTableSorting(filter.sort ?? "deadline_asc"),
+		() => sortToPrivacyTableSorting(filter.sort ?? "deadline_asc"),
 		[filter.sort],
 	);
 
@@ -314,7 +228,7 @@ function AdminPrivacyDsrConsolePage() {
 								size="sm"
 								className="font-mono uppercase whitespace-nowrap"
 							>
-								{REQUEST_TYPE_LABELS[type]}
+								{ADMIN_DSR_REQUEST_TYPE_SHORT_LABELS[type]}
 							</Badge>
 						);
 					},
@@ -328,10 +242,10 @@ function AdminPrivacyDsrConsolePage() {
 						return (
 							<div className="space-y-0.5 whitespace-nowrap text-xs">
 								<p className="font-mono tabular-nums text-foreground">
-									{formatTimestamp(item.createdAt)}
+									{formatDateTimeId(item.createdAt)}
 								</p>
 								<p className="font-mono tabular-nums text-[10px] text-muted-foreground">
-									Batas: {formatTimestamp(item.deadlineAt)}
+									Batas: {formatDateTimeId(item.deadlineAt)}
 								</p>
 							</div>
 						);
@@ -357,7 +271,7 @@ function AdminPrivacyDsrConsolePage() {
 					header: "Status",
 					enableSorting: false,
 					cell: ({ row }) => {
-						const meta = DSR_STATUS_META[row.original.status];
+						const meta = ADMIN_DSR_STATUS_META[row.original.status];
 						return (
 							<Badge variant={meta.variant} size="sm">
 								{meta.label}
@@ -402,7 +316,7 @@ function AdminPrivacyDsrConsolePage() {
 	);
 
 	const table = useTable({
-		features: adminPrivacyTableFeatures,
+		features: adminSortPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,
@@ -418,7 +332,7 @@ function AdminPrivacyDsrConsolePage() {
 			const nextSorting =
 				typeof updater === "function" ? updater(sortingState) : updater;
 			void setParams({
-				sort: tableSortingToApiSort(nextSorting),
+				sort: privacyTableSortingToApiSort(nextSorting),
 				page: 1,
 			});
 		},
@@ -683,7 +597,7 @@ function AdminPrivacyDsrConsolePage() {
 								onClick={() => void setParams({ status: tab, page: 1 })}
 								className="h-9 px-3 text-xs"
 							>
-								{STATUS_TAB_LABELS[tab]}
+								{ADMIN_DSR_STATUS_TAB_LABELS[tab]}
 							</Button>
 						);
 					})}
@@ -726,7 +640,7 @@ function AdminPrivacyDsrConsolePage() {
 							<SelectContent>
 								{ADMIN_DSR_REQUEST_TYPE_FILTERS.map((typeFilter) => (
 									<SelectItem key={typeFilter} value={typeFilter}>
-										{REQUEST_TYPE_FILTER_LABELS[typeFilter]}
+										{ADMIN_DSR_REQUEST_TYPE_FILTER_LABELS[typeFilter]}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -752,7 +666,7 @@ function AdminPrivacyDsrConsolePage() {
 							<SelectContent>
 								{ADMIN_DSR_SLA_FILTERS.map((sla) => (
 									<SelectItem key={sla} value={sla}>
-										{SLA_FILTER_LABELS[sla]}
+										{ADMIN_DSR_SLA_FILTER_LABELS[sla]}
 									</SelectItem>
 								))}
 							</SelectContent>

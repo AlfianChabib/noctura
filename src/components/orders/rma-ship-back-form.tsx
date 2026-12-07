@@ -1,36 +1,19 @@
 import { AlertCircle, Truck } from "lucide-react";
 import { useState } from "react";
-import { ReturnApiError, useShipBackRmaMutation } from "@/lib/queries/returns";
-import { RETURN_COURIER_CODES } from "@/shared/schemas/returns";
+import { useAppForm } from "@/components/form";
 import {
 	createEmptyShipBackFormValues,
 	shipBackFormOpts,
-	useRmaAppForm,
 	validateShipBackWithZod,
-} from "./rma-form-config";
+} from "@/lib/forms/rma";
+import { RETURN_COURIER_OPTIONS } from "@/lib/orders/rma";
+import { ReturnApiError, useShipBackRmaMutation } from "@/lib/queries/returns";
 
 export interface RmaShipBackFormProps {
 	orderId: string;
 	returnId: string;
 	rmaNumber: string;
 }
-
-const COURIER_LABELS: Record<string, string> = {
-	jne: "JNE",
-	jnt: "J&T Express",
-	sicepat: "SiCepat Ekspres",
-	lion: "Lion Parcel",
-	pos: "Pos Indonesia",
-	anteraja: "AnterAja",
-	ninja: "Ninja Xpress",
-	tiki: "TIKI",
-	ide: "IDExpress",
-};
-
-const COURIER_OPTIONS = RETURN_COURIER_CODES.map((code) => ({
-	value: code,
-	label: COURIER_LABELS[code] ?? code.toUpperCase(),
-}));
 
 export function RmaShipBackForm({
 	orderId,
@@ -40,7 +23,7 @@ export function RmaShipBackForm({
 	const shipBackMutation = useShipBackRmaMutation(orderId);
 	const [serverError, setServerError] = useState<string | null>(null);
 
-	const form = useRmaAppForm({
+	const form = useAppForm({
 		...shipBackFormOpts,
 		defaultValues: createEmptyShipBackFormValues("jne"),
 		validators: {
@@ -97,7 +80,7 @@ export function RmaShipBackForm({
 					{(field) => (
 						<field.SelectField
 							label="Kurir Pengiriman Balik"
-							options={COURIER_OPTIONS}
+							options={RETURN_COURIER_OPTIONS}
 						/>
 					)}
 				</form.AppField>

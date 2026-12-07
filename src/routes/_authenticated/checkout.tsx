@@ -16,26 +16,26 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AddressSelector } from "@/components/checkout/address-selector";
-import {
-	buildCheckoutPayload,
-	checkoutFormOpts,
-	createDefaultCheckoutFormValues,
-	useCheckoutAppForm,
-	validateCheckoutWithZod,
-} from "@/components/checkout/checkout-form-config";
 import { OrderSummary } from "@/components/checkout/order-summary";
 import { ShippingCourierPicker } from "@/components/checkout/shipping-courier-picker";
 import { VoucherInput } from "@/components/checkout/voucher-input";
-import {
-	type ConsentValuesState,
-	createInitialConsentValues,
-	toMandatoryConsentPayload,
-} from "@/components/privacy/consent-checkboxes";
+import { useAppForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useGuestCartItems } from "@/hooks/use-cart-count";
 import { useMidtransSnap } from "@/hooks/use-midtrans-snap";
-import { formatIdr } from "@/lib/format";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
+import {
+	buildCheckoutPayload,
+	checkoutFormOpts,
+	createDefaultCheckoutFormValues,
+	validateCheckoutWithZod,
+} from "@/lib/forms/checkout";
+import {
+	type ConsentValuesState,
+	createInitialConsentValues,
+	toMandatoryConsentPayload,
+} from "@/lib/privacy/consents";
 import {
 	addressesQueryOptions,
 	useAddressesQuery,
@@ -153,7 +153,7 @@ function CheckoutPage() {
 		key: string;
 	} | null>(null);
 
-	const form = useCheckoutAppForm({
+	const form = useAppForm({
 		...checkoutFormOpts,
 		defaultValues: createDefaultCheckoutFormValues({
 			defaultAddressId: defaultAddress?.id,
@@ -436,12 +436,7 @@ function CheckoutPage() {
 							</p>
 							<p className="flex items-center gap-1.5 font-mono text-foreground">
 								<Clock className="h-3.5 w-3.5 text-muted-foreground" />
-								<span>
-									{new Date(activeOrder.reservedUntil).toLocaleString("id-ID", {
-										dateStyle: "medium",
-										timeStyle: "short",
-									})}
-								</span>
+								<span>{formatDateTimeId(activeOrder.reservedUntil)}</span>
 							</p>
 						</div>
 					</div>

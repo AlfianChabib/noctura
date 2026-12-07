@@ -1,53 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { Package } from "lucide-react";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
-import { formatIdr } from "@/lib/format";
+import {
+	formatDateTimeId,
+	formatDateTimeOrNull,
+	formatIdr,
+} from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
+import {
+	formatPaymentMethod,
+	formatPaymentStatusLabel,
+} from "@/lib/orders/status";
 import type { CheckoutOrderResponse } from "@/shared/schemas/checkout";
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatTimestamp(iso: string | null | undefined): string | null {
-	if (!iso) return null;
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return null;
-	return DATE_TIME_FORMATTER.format(parsed);
-}
-
-function formatPaymentStatusLabel(paymentStatus: string): string {
-	switch (paymentStatus) {
-		case "paid":
-			return "Lunas";
-		case "unpaid":
-			return "Belum Dibayar";
-		case "expired":
-			return "Kedaluwarsa";
-		case "failed":
-			return "Gagal";
-		case "partial_refunded":
-			return "Refund Sebagian";
-		case "refunded":
-			return "Dana Dikembalikan";
-		default:
-			return paymentStatus.replace(/_/g, " ");
-	}
-}
-
-function formatPaymentMethod(order: CheckoutOrderResponse): string {
-	const payment = order.payment;
-	if (!payment) return "—";
-	const parts = [
-		payment.paymentType?.replace(/_/g, " ").toUpperCase(),
-		payment.acquiringBank?.toUpperCase(),
-	].filter(Boolean);
-	if (parts.length > 0) {
-		return parts.join(" · ");
-	}
-	return "Midtrans Snap";
-}
 
 export interface InvoiceViewProps {
 	order: CheckoutOrderResponse;
@@ -55,12 +19,12 @@ export interface InvoiceViewProps {
 
 export function InvoiceView({ order }: InvoiceViewProps) {
 	const address = order.shippingAddressSnapshot;
-	const createdAtFormatted = formatTimestamp(order.createdAt) ?? "—";
-	const paidTimestamp = formatTimestamp(
+	const createdAtFormatted = formatDateTimeId(order.createdAt);
+	const paidTimestamp = formatDateTimeOrNull(
 		order.paidAt ?? order.payment?.settledAt,
 	);
-	const shippedTimestamp = formatTimestamp(order.shipment.shippedAt);
-	const deliveredTimestamp = formatTimestamp(order.shipment.deliveredAt);
+	const shippedTimestamp = formatDateTimeOrNull(order.shipment.shippedAt);
+	const deliveredTimestamp = formatDateTimeOrNull(order.shipment.deliveredAt);
 
 	return (
 		<article

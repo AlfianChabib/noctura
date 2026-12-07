@@ -16,9 +16,11 @@ import {
 	auth,
 	resolveUseSecureCookies,
 } from "@/lib/auth";
-import { buildPrivacyPolicyHeadMetadata } from "@/routes/privacy-policy";
+import {
+	buildPrivacyPolicyHeadMetadata,
+	buildTermsHeadMetadata,
+} from "@/lib/seo/storefront-seo";
 import { Route as SitemapRoute } from "@/routes/sitemap[.]xml";
-import { buildTermsHeadMetadata } from "@/routes/terms";
 import { app } from "@/server/app";
 import { buildEstimatedFallbackRates } from "@/server/lib/shipping-helpers";
 import type { AuthEnv } from "@/server/middleware/auth";

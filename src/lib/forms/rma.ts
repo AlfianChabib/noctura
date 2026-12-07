@@ -1,9 +1,8 @@
 import { formOptions } from "@tanstack/react-form";
 import {
 	formatFieldErrors,
-	useAppForm,
 	validateWithZodSchema,
-} from "@/components/form";
+} from "@/lib/forms/validation";
 import {
 	type ManualBankAccountInput,
 	manualBankAccountSchema,
@@ -97,5 +96,3 @@ export const manualBankFormOpts = formOptions({
 		onSubmit: ({ value }) => validateManualBankWithZod(value),
 	},
 });
-
-export const useRmaAppForm = useAppForm;

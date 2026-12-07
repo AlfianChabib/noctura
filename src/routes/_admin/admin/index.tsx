@@ -16,12 +16,8 @@ import {
 	type KpiCardConfig,
 } from "@/components/admin/dashboard-kpi-card";
 import { WorkQueueCard } from "@/components/admin/work-queue-card";
-import { getUserDisplayName } from "@/components/catalog/storefront-user-menu";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
-import {
-	getRmaRequestTypeLabel,
-	RmaStatusBadge,
-} from "@/components/orders/rma-status-badge";
+import { RmaStatusBadge } from "@/components/orders/rma-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +35,7 @@ import {
 	selectPriorityStockAlerts,
 } from "@/lib/admin/dashboard-kpi";
 import { formatIdr } from "@/lib/format";
+import { getRmaRequestTypeLabel } from "@/lib/orders/rma";
 import { adminProductsQueryOptions } from "@/lib/queries/admin-catalog";
 import { adminInventoryQueryOptions } from "@/lib/queries/admin-inventory";
 import { adminOrdersQueryOptions } from "@/lib/queries/admin-orders";
@@ -48,6 +45,7 @@ import {
 	getRoleDisplayLabel,
 	getRoleNavigationConfig,
 } from "@/lib/role-navigation";
+import { getUserDisplayName } from "@/lib/user-display";
 import { cn } from "@/lib/utils";
 import { getStockAvailabilityStatus } from "@/shared/utils/stock";
 

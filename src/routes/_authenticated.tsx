@@ -20,8 +20,6 @@ import {
 import { useState } from "react";
 import { GuestCartDrawer } from "@/components/catalog/cart-drawer";
 import {
-	getUserDisplayName,
-	getUserInitials,
 	renderStaffNavIcon,
 	StorefrontAuthControl,
 } from "@/components/catalog/storefront-user-menu";
@@ -38,6 +36,7 @@ import { authClient } from "@/lib/auth-client";
 import { cartKeys } from "@/lib/queries/cart";
 import { useWishlistQuery, wishlistKeys } from "@/lib/queries/wishlist";
 import { getRoleNavigationConfig } from "@/lib/role-navigation";
+import { getUserDisplayName, getUserInitials } from "@/lib/user-display";
 import { getSessionFn } from "@/server/auth-helpers";
 import { toastActions } from "@/store/toast.store";
 import { uiActions } from "@/store/ui.store";

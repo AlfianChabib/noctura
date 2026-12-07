@@ -14,6 +14,10 @@ import { Toaster } from "@/components/ui/toaster";
 import { useGuestCartHydration } from "@/hooks/use-cart-count";
 import { useSyncCart } from "@/hooks/use-sync-cart";
 import { getPublicEnv, setPublicRuntimeEnv } from "@/lib/public-env";
+import {
+	GOOGLE_FONTS_URL,
+	resolveImageKitPreconnectOrigin,
+} from "@/lib/seo/storefront-seo";
 import { getPublicEnvFn } from "@/server/public-env";
 import { useAuthModalStore } from "@/store/auth-modal.store";
 import appCss from "../styles.css?url";
@@ -23,20 +27,6 @@ const LazyAuthPromptModal = lazy(() =>
 		default: mod.AuthPromptModal,
 	})),
 );
-
-const GOOGLE_FONTS_URL =
-	"https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap";
-
-function resolveImageKitPreconnectOrigin(
-	endpoint: string | undefined,
-): string | null {
-	if (!endpoint) return null;
-	try {
-		return new URL(endpoint).origin;
-	} catch {
-		return null;
-	}
-}
 
 interface MyRouterContext {
 	queryClient: QueryClient;

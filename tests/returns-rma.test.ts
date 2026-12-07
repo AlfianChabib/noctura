@@ -903,14 +903,18 @@ test("TASK-403: full size_exchange lifecycle (submit -> CS soft-reserve -> ship-
 	assert.equal(afterShipBack.returnRequest.returnAwb, "JNERETUR001");
 
 	// RBAC: cs_staff cannot run warehouse QC
-	const csQcRes = await csApp.client.admin.returns[":id"]["qc-inspections"].$patch({
+	const csQcRes = await csApp.client.admin.returns[":id"][
+		"qc-inspections"
+	].$patch({
 		param: { id: created.id },
 		json: { qcResult: "qc_passed", restockReturnedItem: true },
 	});
 	assert.equal(csQcRes.status, 403);
 
 	// 4. Warehouse QC passed -> restock Size M (+1), commit Size L (stock 3->2, reserved 2->1), create exchange_outbound shipment
-	const qcRes = await warehouseApp.client.admin.returns[":id"]["qc-inspections"].$patch({
+	const qcRes = await warehouseApp.client.admin.returns[":id"][
+		"qc-inspections"
+	].$patch({
 		param: { id: created.id },
 		json: {
 			qcResult: "qc_passed",
@@ -1070,7 +1074,9 @@ test("TASK-403: qc_failed releases soft-reserved stock and admin role can execut
 		200,
 	);
 
-	const qcFailRes = await adminApp.client.admin.returns[":id"]["qc-inspections"].$patch({
+	const qcFailRes = await adminApp.client.admin.returns[":id"][
+		"qc-inspections"
+	].$patch({
 		param: { id: created.id },
 		json: {
 			qcResult: "qc_failed",

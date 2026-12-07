@@ -8,10 +8,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import {
@@ -43,6 +39,17 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { adminSortPaginateTableFeatures } from "@/lib/admin/table-helpers";
+import {
+	AUDIT_ACTION_LABELS,
+	BAN_FILTER_LABELS,
+	EMAIL_FILTER_LABELS,
+	ROLE_BADGE_VARIANTS,
+	ROLE_FILTER_LABELS,
+	sortToUsersTableSorting,
+	usersTableSortingToApiSort,
+} from "@/lib/admin/users";
+import { formatDateTimeId } from "@/lib/format";
 import {
 	adminUsersSearchParsers,
 	toAdminUsersQuery,
@@ -53,115 +60,22 @@ import {
 	useAdminUsersAuditQuery,
 	useImpersonateUserMutation,
 } from "@/lib/queries/admin-users";
+import { getUserInitials } from "@/lib/user-display";
 import { cn } from "@/lib/utils";
 import {
 	ADMIN_USER_BAN_FILTERS,
 	ADMIN_USER_EMAIL_FILTERS,
 	ADMIN_USER_ROLE_FILTERS,
-	type AdminAuditAction,
 	type AdminUserBanFilter,
 	type AdminUserEmailFilter,
-	type AdminUserRoleFilter,
 	type AdminUserRowDto,
-	type AdminUserSortOption,
 } from "@/shared/schemas/admin-users";
 import { toastActions } from "@/store/toast.store";
 
-const adminUsersTableFeatures = tableFeatures({
-	rowSortingFeature,
-	rowPaginationFeature,
-});
-
 const columnHelper = createColumnHelper<
-	typeof adminUsersTableFeatures,
+	typeof adminSortPaginateTableFeatures,
 	AdminUserRowDto
 >();
-
-const ROLE_FILTER_LABELS: Record<AdminUserRoleFilter, string> = {
-	all: "Semua Role",
-	customer: "Customer",
-	warehouse_staff: "Warehouse Staff",
-	cs_staff: "CS Staff",
-	merchandiser: "Merchandiser",
-	admin: "Super Admin",
-};
-
-const EMAIL_FILTER_LABELS: Record<AdminUserEmailFilter, string> = {
-	all: "Semua Verifikasi",
-	verified: "Terverifikasi",
-	unverified: "Belum Terverifikasi",
-};
-
-const BAN_FILTER_LABELS: Record<AdminUserBanFilter, string> = {
-	all: "Semua Status Akun",
-	active: "Aktif",
-	banned: "Dibekukan (Banned)",
-	anonymized: "Dianonimkan (UU PDP)",
-};
-
-const ROLE_BADGE_VARIANTS: Record<
-	string,
-	"default" | "info" | "warning" | "success" | "secondary" | "outline"
-> = {
-	admin: "default",
-	merchandiser: "info",
-	warehouse_staff: "warning",
-	cs_staff: "success",
-	customer: "secondary",
-};
-
-const AUDIT_ACTION_LABELS: Record<AdminAuditAction, string> = {
-	set_role: "Ubah Role RBAC",
-	ban_user: "Bekukan Akun (Ban)",
-	unban_user: "Cabut Ban (Unban)",
-	impersonate_start: "Mulai Impersonasi",
-	impersonate_stop: "Akhiri Impersonasi",
-};
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatTimestamp(iso: string | null | undefined): string {
-	if (!iso) return "—";
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return "—";
-	return DATE_TIME_FORMATTER.format(parsed);
-}
-
-function getInitials(name: string): string {
-	const parts = name.trim().split(/\s+/).filter(Boolean);
-	if (parts.length === 0) return "U";
-	if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-	return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function sortToTableSorting(sort: AdminUserSortOption): SortingState {
-	switch (sort) {
-		case "created_asc":
-			return [{ id: "createdAt", desc: false }];
-		case "name_asc":
-			return [{ id: "name", desc: false }];
-		case "name_desc":
-			return [{ id: "name", desc: true }];
-		case "orders_desc":
-			return [{ id: "orderCount", desc: true }];
-		case "role_asc":
-			return [{ id: "role", desc: false }];
-		default:
-			return [{ id: "createdAt", desc: true }];
-	}
-}
-
-function tableSortingToApiSort(sorting: SortingState): AdminUserSortOption {
-	const first = sorting[0];
-	if (!first) return "created_desc";
-	if (first.id === "name") return first.desc ? "name_desc" : "name_asc";
-	if (first.id === "orderCount") return "orders_desc";
-	if (first.id === "role") return "role_asc";
-	return first.desc ? "created_desc" : "created_asc";
-}
 
 export const Route = createFileRoute("/_admin/admin/users/")({
 	beforeLoad: ({ context }) => {
@@ -219,7 +133,7 @@ function AdminUsersManagementPage() {
 	};
 
 	const sortingState = useMemo(
-		() => sortToTableSorting(filter.sort),
+		() => sortToUsersTableSorting(filter.sort),
 		[filter.sort],
 	);
 
@@ -278,7 +192,7 @@ function AdminUsersManagementPage() {
 							/>
 						) : (
 							<div className="h-9 w-9 border border-border bg-secondary flex items-center justify-center font-mono text-xs font-semibold text-foreground">
-								{getInitials(item.name)}
+								{getUserInitials(item.name, item.email)}
 							</div>
 						);
 					},
@@ -396,7 +310,7 @@ function AdminUsersManagementPage() {
 					enableSorting: true,
 					cell: ({ row }) => (
 						<span className="font-mono tabular-nums text-[11px] text-muted-foreground whitespace-nowrap">
-							{formatTimestamp(row.original.createdAt)}
+							{formatDateTimeId(row.original.createdAt)}
 						</span>
 					),
 				}),
@@ -470,7 +384,7 @@ function AdminUsersManagementPage() {
 	);
 
 	const table = useTable({
-		features: adminUsersTableFeatures,
+		features: adminSortPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,
@@ -486,7 +400,7 @@ function AdminUsersManagementPage() {
 			const nextSorting =
 				typeof updater === "function" ? updater(sortingState) : updater;
 			void setParams({
-				sort: tableSortingToApiSort(nextSorting),
+				sort: usersTableSortingToApiSort(nextSorting),
 				page: 1,
 			});
 		},
@@ -952,7 +866,7 @@ function AdminUsersManagementPage() {
 									</p>
 									<p className="font-mono text-[10px] text-muted-foreground">
 										IP: {imp.ipAddress ?? "—"} · Kedaluwarsa:{" "}
-										{formatTimestamp(imp.expiresAt)}
+										{formatDateTimeId(imp.expiresAt)}
 									</p>
 								</div>
 							))}
@@ -1019,7 +933,7 @@ function AdminUsersManagementPage() {
 										</p>
 									</div>
 									<span className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
-										{formatTimestamp(log.createdAt)}
+										{formatDateTimeId(log.createdAt)}
 									</span>
 								</div>
 							))}

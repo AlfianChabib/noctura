@@ -3,8 +3,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import { AnimatePresence } from "framer-motion";
@@ -32,6 +30,13 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import {
+	getMovementBadgeVariant,
+	MOVEMENT_TYPE_LABELS,
+	REFERENCE_TYPE_LABELS,
+} from "@/lib/admin/inventory";
+import { adminPaginateTableFeatures } from "@/lib/admin/table-helpers";
+import { formatDateTimeId } from "@/lib/format";
+import {
 	type AdminInventoryRow,
 	type StockMovementRow,
 	stockMovementsQueryOptions,
@@ -48,50 +53,8 @@ export interface StockMovementLedgerModalProps {
 	variant: AdminInventoryRow | null;
 }
 
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-const MOVEMENT_TYPE_LABELS: Record<StockMovementType, string> = {
-	restock: "Restock",
-	reserve: "Reserve",
-	release: "Release",
-	commit: "Commit",
-	return_restock: "Return Restock",
-	manual_adjust: "Manual Adjust",
-};
-
-const REFERENCE_TYPE_LABELS: Record<string, string> = {
-	order: "Order",
-	return_request: "RMA",
-	manual: "Manual",
-	initial_import: "Initial Import",
-	system_expiry: "System Expiry",
-};
-
-function movementBadgeVariant(type: StockMovementType) {
-	switch (type) {
-		case "restock":
-		case "return_restock":
-			return "success";
-		case "reserve":
-			return "warning";
-		case "release":
-			return "info";
-		case "commit":
-			return "default";
-		default:
-			return "secondary";
-	}
-}
-
-const ledgerTableFeatures = tableFeatures({
-	rowPaginationFeature,
-});
-
 const columnHelper = createColumnHelper<
-	typeof ledgerTableFeatures,
+	typeof adminPaginateTableFeatures,
 	StockMovementRow
 >();
 
@@ -147,7 +110,7 @@ function LedgerModalBody({ variant }: { variant: AdminInventoryRow }) {
 					header: "Waktu Mutasi",
 					cell: ({ row }) => (
 						<span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-							{DATE_TIME_FORMATTER.format(new Date(row.original.createdAt))}
+							{formatDateTimeId(row.original.createdAt)}
 						</span>
 					),
 				}),
@@ -156,7 +119,7 @@ function LedgerModalBody({ variant }: { variant: AdminInventoryRow }) {
 					header: "Tipe Mutasi",
 					cell: ({ row }) => (
 						<Badge
-							variant={movementBadgeVariant(row.original.movementType)}
+							variant={getMovementBadgeVariant(row.original.movementType)}
 							size="sm"
 						>
 							{MOVEMENT_TYPE_LABELS[row.original.movementType]}
@@ -248,7 +211,7 @@ function LedgerModalBody({ variant }: { variant: AdminInventoryRow }) {
 	);
 
 	const table = useTable({
-		features: ledgerTableFeatures,
+		features: adminPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,

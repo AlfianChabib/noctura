@@ -1,12 +1,9 @@
 import { AlertCircle, LogIn } from "lucide-react";
 import { useState } from "react";
+import { useAppForm } from "@/components/form";
 import { authClient } from "@/lib/auth-client";
+import { signInFormOpts, validateSignInWithZod } from "@/lib/forms/auth";
 import { cn } from "@/lib/utils";
-import {
-	signInFormOpts,
-	useSignInAppForm,
-	validateSignInWithZod,
-} from "./sign-in-form-config";
 
 export interface SignInSuccessUser {
 	id?: string;
@@ -36,7 +33,7 @@ export function SignInForm({
 }: SignInFormProps) {
 	const [serverError, setServerError] = useState<string | null>(null);
 
-	const form = useSignInAppForm({
+	const form = useAppForm({
 		...signInFormOpts,
 		validators: {
 			onSubmit: ({ value }) => validateSignInWithZod(value),

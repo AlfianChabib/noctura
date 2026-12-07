@@ -1,3 +1,4 @@
+import { formatDateTimeId } from "@/lib/format";
 import type { AdminOrderRow } from "@/lib/queries/admin-orders";
 import { cn } from "@/lib/utils";
 
@@ -7,18 +8,6 @@ export interface PackingSlipPrintProps {
 	order: AdminOrderRow;
 	format?: PackingSlipPrintFormat;
 	className?: string;
-}
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatDate(iso: string | null | undefined): string {
-	if (!iso) return "—";
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return "—";
-	return DATE_TIME_FORMATTER.format(parsed);
 }
 
 /**
@@ -32,7 +21,7 @@ export function PackingSlipPrint({
 }: PackingSlipPrintProps) {
 	const address = order.shippingAddressSnapshot;
 	const isThermal = format === "thermal";
-	const paidOrCreatedAt = formatDate(order.paidAt ?? order.createdAt);
+	const paidOrCreatedAt = formatDateTimeId(order.paidAt ?? order.createdAt);
 
 	return (
 		<article

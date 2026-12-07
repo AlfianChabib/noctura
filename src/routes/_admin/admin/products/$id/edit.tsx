@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { ProductForm } from "@/components/admin/product-form";
-import { productDetailToFormValues } from "@/components/admin/product-form-config";
+import { productDetailToFormValues } from "@/lib/forms/admin-product";
 import {
 	adminProductDetailQueryOptions,
 	categoriesQueryOptions,

@@ -13,13 +13,11 @@ import {
 } from "lucide-react";
 import { useQueryStates } from "nuqs";
 import { useEffect } from "react";
-import {
-	ORDER_STATUS_TAB_OPTIONS,
-	OrderStatusBadge,
-} from "@/components/orders/order-status-badge";
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
-import { formatIdr } from "@/lib/format";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
+import { ORDER_STATUS_TAB_OPTIONS } from "@/lib/orders/status";
 import {
 	ordersSearchParsers,
 	toOrdersListFilter,
@@ -35,11 +33,6 @@ import {
 	DEFAULT_ORDERS_LIMIT,
 	type OrderStatusTab,
 } from "@/shared/schemas/orders";
-
-const ORDER_DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
 
 export const Route = createFileRoute("/_authenticated/orders/")({
 	validateSearch: validateOrdersSearch,
@@ -276,7 +269,7 @@ function OrdersHistoryPage() {
 											{order.orderNumber}
 										</span>
 										<span className="text-muted-foreground">
-											{ORDER_DATE_FORMATTER.format(new Date(order.createdAt))}
+											{formatDateTimeId(order.createdAt)}
 										</span>
 										{order.shipment.awbNumber && (
 											<span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-foreground">

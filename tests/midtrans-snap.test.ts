@@ -351,10 +351,7 @@ test("TASK-305 DoD: checkout creates -A1 Snap payment, retry-payment creates -A2
 	assert.equal(unauthRetry.status, 401);
 	assert.equal(typeof api.orders[":id"].payments.$post, "function");
 	const rpcClient = testClient<AppType>(app);
-	assert.equal(
-		typeof rpcClient.api.orders[":id"].payments.$post,
-		"function",
-	);
+	assert.equal(typeof rpcClient.api.orders[":id"].payments.$post, "function");
 
 	try {
 		const [customerA, customerB] = await db

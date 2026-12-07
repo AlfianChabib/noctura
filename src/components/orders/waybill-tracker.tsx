@@ -12,107 +12,21 @@ import {
 	Truck,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatDateTimeOrNull } from "@/lib/format";
+import {
+	formatManifestTimestamp,
+	getShipmentStatusMeta,
+} from "@/lib/orders/tracking";
 import { useOrderTrackingQuery } from "@/lib/queries/orders";
 import { cn } from "@/lib/utils";
 import type { CheckoutOrderResponse } from "@/shared/schemas/checkout";
 import {
 	type OrderTrackingResponse,
 	resolveNonTrackingCourierPortal,
-	type ShipmentStatus,
 	type TrackingManifestItem,
 } from "@/shared/schemas/tracking";
-
-const TRACKED_AT_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-const MANIFEST_DATE_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	day: "2-digit",
-	month: "short",
-	year: "numeric",
-});
-
-export interface ShipmentStatusMeta {
-	status: string;
-	label: string;
-	badgeVariant: NonNullable<BadgeProps["variant"]>;
-}
-
-const SHIPMENT_STATUS_META: Record<ShipmentStatus, ShipmentStatusMeta> = {
-	preparing: {
-		status: "preparing",
-		label: "Disiapkan Gudang",
-		badgeVariant: "packing",
-	},
-	ready_to_ship: {
-		status: "ready_to_ship",
-		label: "Siap Dikirim",
-		badgeVariant: "packing",
-	},
-	in_transit: {
-		status: "in_transit",
-		label: "Dalam Pengiriman",
-		badgeVariant: "shipped",
-	},
-	out_for_delivery: {
-		status: "out_for_delivery",
-		label: "Diantar Kurir",
-		badgeVariant: "shipped",
-	},
-	delivered: {
-		status: "delivered",
-		label: "Terkirim",
-		badgeVariant: "delivered",
-	},
-	returned_to_sender: {
-		status: "returned_to_sender",
-		label: "Dikembalikan ke Pengirim",
-		badgeVariant: "returned",
-	},
-};
-
-export function getShipmentStatusMeta(status: string): ShipmentStatusMeta {
-	if (status in SHIPMENT_STATUS_META) {
-		return SHIPMENT_STATUS_META[status as ShipmentStatus];
-	}
-	return {
-		status,
-		label: status.replace(/_/g, " "),
-		badgeVariant: "outline",
-	};
-}
-
-export function formatManifestTimestamp(date: string, time: string): string {
-	const trimmedDate = date.trim();
-	const trimmedTime = time.trim();
-	let formattedDate = trimmedDate;
-
-	const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmedDate);
-	if (isoMatch) {
-		const year = Number(isoMatch[1]);
-		const month = Number(isoMatch[2]) - 1;
-		const day = Number(isoMatch[3]);
-		const parsed = new Date(Date.UTC(year, month, day));
-		if (!Number.isNaN(parsed.getTime())) {
-			formattedDate = MANIFEST_DATE_FORMATTER.format(parsed);
-		}
-	}
-
-	if (formattedDate && trimmedTime) {
-		return `${formattedDate} · ${trimmedTime} WIB`;
-	}
-	return formattedDate || trimmedTime || "—";
-}
-
-function formatIsoTimestamp(iso: string | null | undefined): string | null {
-	if (!iso) return null;
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return null;
-	return TRACKED_AT_FORMATTER.format(parsed);
-}
 
 export interface WaybillTrackerProps {
 	order: CheckoutOrderResponse;
@@ -185,7 +99,9 @@ export function WaybillTracker({
 		}
 	};
 
-	const lastTrackedFormatted = formatIsoTimestamp(trackingData?.lastTrackedAt);
+	const lastTrackedFormatted = formatDateTimeOrNull(
+		trackingData?.lastTrackedAt,
+	);
 
 	return (
 		<section

@@ -4,10 +4,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import {
@@ -37,6 +33,13 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import {
+	AVAILABILITY_META,
+	inventoryTableSortingToApiSort,
+	STOCK_STATUS_LABELS,
+	sortToInventoryTableSorting,
+} from "@/lib/admin/inventory";
+import { adminSortPaginateTableFeatures } from "@/lib/admin/table-helpers";
+import {
 	adminInventorySearchParsers,
 	toAdminInventoryFilter,
 	validateAdminInventorySearch,
@@ -46,106 +49,16 @@ import {
 	adminInventoryQueryOptions,
 } from "@/lib/queries/admin-inventory";
 import { cn } from "@/lib/utils";
-import {
-	INVENTORY_STOCK_STATUSES,
-	type InventorySortOption,
-	type InventoryStockStatus,
-} from "@/shared/schemas/inventory";
+import { INVENTORY_STOCK_STATUSES } from "@/shared/schemas/inventory";
 import {
 	getStockAvailabilityStatus,
 	LOW_STOCK_THRESHOLD,
-	type StockAvailabilityStatus,
 } from "@/shared/utils/stock";
 
-const inventoryTableFeatures = tableFeatures({
-	rowSortingFeature,
-	rowPaginationFeature,
-});
-
 const columnHelper = createColumnHelper<
-	typeof inventoryTableFeatures,
+	typeof adminSortPaginateTableFeatures,
 	AdminInventoryRow
 >();
-
-const STOCK_STATUS_LABELS: Record<InventoryStockStatus, string> = {
-	all: "Semua Status",
-	out_of_stock: "Stok Habis (0)",
-	low_stock: `Stok Menipis (< ${LOW_STOCK_THRESHOLD})`,
-	in_stock: `Stok Aman (≥ ${LOW_STOCK_THRESHOLD})`,
-};
-
-const AVAILABILITY_META: Record<
-	StockAvailabilityStatus,
-	{
-		label: string;
-		badgeVariant: "danger" | "warning" | "success";
-		dotClass: string;
-		textClass: string;
-	}
-> = {
-	out_of_stock: {
-		label: "Habis",
-		badgeVariant: "danger",
-		dotClass: "bg-red-600 dark:bg-red-400",
-		textClass: "text-red-700 dark:text-red-400",
-	},
-	low_stock: {
-		label: "Menipis",
-		badgeVariant: "warning",
-		dotClass: "bg-amber-500 dark:bg-amber-400",
-		textClass: "text-amber-700 dark:text-amber-400",
-	},
-	in_stock: {
-		label: "Aman",
-		badgeVariant: "success",
-		dotClass: "bg-emerald-600 dark:bg-emerald-400",
-		textClass: "text-emerald-700 dark:text-emerald-400",
-	},
-};
-
-function sortToTableSorting(sort: InventorySortOption): SortingState {
-	switch (sort) {
-		case "available_desc":
-			return [{ id: "availableQuantity", desc: true }];
-		case "sku_asc":
-			return [{ id: "sku", desc: false }];
-		case "sku_desc":
-			return [{ id: "sku", desc: true }];
-		case "stock_asc":
-			return [{ id: "stockQuantity", desc: false }];
-		case "stock_desc":
-			return [{ id: "stockQuantity", desc: true }];
-		case "reserved_desc":
-			return [{ id: "reservedQuantity", desc: true }];
-		case "weight_desc":
-			return [{ id: "weightGrams", desc: true }];
-		case "updated_desc":
-			return [{ id: "updatedAt", desc: true }];
-		default:
-			return [{ id: "availableQuantity", desc: false }];
-	}
-}
-
-function tableSortingToApiSort(sorting: SortingState): InventorySortOption {
-	const first = sorting[0];
-	if (!first) return "available_asc";
-	if (first.id === "sku") {
-		return first.desc ? "sku_desc" : "sku_asc";
-	}
-	if (first.id === "stockQuantity") {
-		return first.desc ? "stock_desc" : "stock_asc";
-	}
-	if (first.id === "reservedQuantity") {
-		return "reserved_desc";
-	}
-	if (first.id === "weightGrams") {
-		return "weight_desc";
-	}
-	if (first.id === "availableQuantity") {
-		return first.desc ? "available_desc" : "available_asc";
-	}
-	return "available_asc";
-}
 
 export const Route = createFileRoute("/_admin/admin/inventory/")({
 	validateSearch: validateAdminInventorySearch,
@@ -202,7 +115,7 @@ function AdminInventoryPage() {
 	};
 
 	const sortingState = useMemo(
-		() => sortToTableSorting(filter.sort),
+		() => sortToInventoryTableSorting(filter.sort),
 		[filter.sort],
 	);
 
@@ -408,7 +321,7 @@ function AdminInventoryPage() {
 	);
 
 	const table = useTable({
-		features: inventoryTableFeatures,
+		features: adminSortPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,
@@ -424,7 +337,7 @@ function AdminInventoryPage() {
 			const nextSorting =
 				typeof updater === "function" ? updater(sortingState) : updater;
 			void setParams({
-				sort: tableSortingToApiSort(nextSorting),
+				sort: inventoryTableSortingToApiSort(nextSorting),
 				page: 1,
 			});
 		},

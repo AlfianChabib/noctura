@@ -10,15 +10,8 @@ import {
 	Unlock,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-	ConsentCheckboxes,
-	type ConsentValuesState,
-	createInitialConsentValues,
-} from "@/components/privacy/consent-checkboxes";
-import {
-	DSR_STATUS_LABELS,
-	DsrSlaBadge,
-} from "@/components/privacy/dsr-sla-badge";
+import { ConsentCheckboxes } from "@/components/privacy/consent-checkboxes";
+import { DsrSlaBadge } from "@/components/privacy/dsr-sla-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +25,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { downloadJsonFile } from "@/lib/browser/download";
+import { formatDateTimeId } from "@/lib/format";
+import {
+	type ConsentValuesState,
+	createInitialConsentValues,
+} from "@/lib/privacy/consents";
+import {
+	CONSENT_TYPE_LABELS,
+	DSR_STATUS_LABELS,
+	DSR_TYPE_OPTIONS,
+} from "@/lib/privacy/dsr";
 import {
 	PrivacyApiError,
 	privacyOverviewQueryOptions,
@@ -58,73 +62,6 @@ export const Route = createFileRoute("/_authenticated/privacy")({
 	},
 	component: PrivacyCenterPage,
 });
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-const DSR_TYPE_OPTIONS: ReadonlyArray<{
-	value: DsrRequestType;
-	label: string;
-	description: string;
-}> = [
-	{
-		value: "access",
-		label: "Akses Data Pribadi (Pasal 6)",
-		description: "Meminta konfirmasi & rincian pemrosesan data pribadi Anda.",
-	},
-	{
-		value: "rectification",
-		label: "Perbaikan / Koreksi Data (Pasal 7)",
-		description:
-			"Meminta pembaruan atau perbaikan data profil yang tidak akurat.",
-	},
-	{
-		value: "portability",
-		label: "Portabilitas / Salinan Data (Pasal 13)",
-		description:
-			"Mengajukan salinan terstruktur riwayat akun & transaksi Anda.",
-	},
-	{
-		value: "withdraw_consent",
-		label: "Penarikan Persetujuan (Pasal 9)",
-		description:
-			"Mencabut persetujuan pemrosesan komunikasi promosi Email / WhatsApp.",
-	},
-	{
-		value: "restriction",
-		label: "Pembatasan Pemrosesan (Pasal 11)",
-		description: "Membatasi sementara pemrosesan data pribadi tertentu.",
-	},
-	{
-		value: "erasure",
-		label: "Penghapusan Akun / Right to Erasure (Pasal 8)",
-		description:
-			"Pseudonimisasi permanen PII akun dengan tetap menjaga arsip pajak 10 tahun sesuai UU KUP.",
-	},
-];
-
-const CONSENT_TYPE_LABELS: Record<ConsentType, string> = {
-	privacy_policy: "Kebijakan Privasi",
-	terms: "Syarat & Ketentuan",
-	marketing_email: "Marketing Email",
-	marketing_wa: "Marketing WhatsApp",
-};
-
-function downloadJsonFile(filename: string, data: unknown) {
-	const blob = new Blob([JSON.stringify(data, null, 2)], {
-		type: "application/json",
-	});
-	const url = URL.createObjectURL(blob);
-	const anchor = document.createElement("a");
-	anchor.href = url;
-	anchor.download = filename;
-	document.body.appendChild(anchor);
-	anchor.click();
-	anchor.remove();
-	URL.revokeObjectURL(url);
-}
 
 function PrivacyCenterPage() {
 	const overviewQuery = usePrivacyOverviewQuery();
@@ -223,7 +160,7 @@ function PrivacyCenterPage() {
 			setDsrReason("");
 			toastActions.success(
 				"Permintaan DSR Terdaftar",
-				`Tiket aktif dengan tenggat SLA 72 jam kalender hingga ${DATE_TIME_FORMATTER.format(new Date(res.request.deadlineAt))}.`,
+				`Tiket aktif dengan tenggat SLA 72 jam kalender hingga ${formatDateTimeId(res.request.deadlineAt)}.`,
 			);
 		} catch (err) {
 			setDsrError(
@@ -403,7 +340,7 @@ function PrivacyCenterPage() {
 											</p>
 										</div>
 										<span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-											{DATE_TIME_FORMATTER.format(new Date(entry.recordedAt))}
+											{formatDateTimeId(entry.recordedAt)}
 										</span>
 									</div>
 								))}
@@ -587,14 +524,10 @@ function PrivacyCenterPage() {
 
 										<div className="grid gap-1 sm:grid-cols-2 font-mono text-[11px] text-muted-foreground">
 											<span>
-												Diajukan:{" "}
-												{DATE_TIME_FORMATTER.format(new Date(ticket.createdAt))}
+												Diajukan: {formatDateTimeId(ticket.createdAt)}
 											</span>
 											<span>
-												Batas 72j:{" "}
-												{DATE_TIME_FORMATTER.format(
-													new Date(ticket.deadlineAt),
-												)}
+												Batas 72j: {formatDateTimeId(ticket.deadlineAt)}
 											</span>
 										</div>
 

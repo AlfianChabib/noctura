@@ -1,13 +1,7 @@
-import { formOptions } from "@tanstack/react-form";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, ArrowDown, ArrowUp, PackagePlus } from "lucide-react";
 import { useState } from "react";
-import {
-	FormFieldShell,
-	formatFieldErrors,
-	useAppForm,
-	validateWithZodSchema,
-} from "@/components/form";
+import { FormFieldShell, useAppForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,16 +12,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+	createDefaultAdjustmentValues,
+	MOVEMENT_TYPE_OPTIONS,
+	normalizeAdjustmentSubmission,
+	REFERENCE_TYPE_OPTIONS,
+	stockAdjustmentFormOpts,
+	validateAdjustmentForm,
+} from "@/lib/forms/admin-inventory";
+import { formatFieldErrors } from "@/lib/forms/validation";
+import {
 	type AdminInventoryRow,
 	useAdjustStockMutation,
 } from "@/lib/queries/admin-inventory";
 import { cn } from "@/lib/utils";
-import {
-	type AdminStockAdjustmentType,
-	type StockAdjustmentFormInput,
-	type StockAdjustmentInput,
-	stockAdjustmentSchema,
-} from "@/shared/schemas/inventory";
 import {
 	computeAvailableStock,
 	getStockAvailabilityStatus,
@@ -39,77 +36,6 @@ export interface StockAdjustmentDialogProps {
 	onOpenChange: (open: boolean) => void;
 	variant: AdminInventoryRow | null;
 }
-
-const MOVEMENT_TYPE_OPTIONS: ReadonlyArray<{
-	value: AdminStockAdjustmentType;
-	label: string;
-}> = [
-	{ value: "restock", label: "Restock — Tambah Stok Masuk" },
-	{ value: "manual_adjust", label: "Koreksi Fisik — Stock Opname (+/-)" },
-	{ value: "return_restock", label: "Return Restock — Retur Layak Jual" },
-];
-
-const REFERENCE_TYPE_OPTIONS = [
-	{ value: "manual", label: "Manual / Opname Gudang" },
-	{ value: "return_request", label: "Tiket Retur (RMA)" },
-] as const;
-
-function createDefaultAdjustmentValues(
-	variantId: string,
-): StockAdjustmentFormInput {
-	return {
-		variantId,
-		movementType: "restock",
-		quantityDelta: 1,
-		notes: "",
-		referenceType: "manual",
-		referenceId: null,
-	};
-}
-
-function normalizeAdjustmentSubmission(
-	raw: StockAdjustmentFormInput,
-): StockAdjustmentInput {
-	return stockAdjustmentSchema.parse({
-		...raw,
-		referenceId: raw.referenceId?.trim() ? raw.referenceId.trim() : null,
-	});
-}
-
-function validateAdjustmentForm(
-	value: StockAdjustmentFormInput,
-	variant: AdminInventoryRow,
-) {
-	const normalized: StockAdjustmentFormInput = {
-		...value,
-		referenceId: value.referenceId?.trim() ? value.referenceId.trim() : null,
-	};
-
-	const schemaErrors = validateWithZodSchema(
-		stockAdjustmentSchema,
-		normalized,
-		"Periksa kembali rincian penyesuaian stok.",
-	);
-	if (schemaErrors) {
-		return schemaErrors;
-	}
-
-	const nextStock = variant.stockQuantity + normalized.quantityDelta;
-	if (nextStock < variant.reservedQuantity) {
-		return {
-			form: `Stok fisik hasil penyesuaian (${nextStock}) tidak boleh lebih kecil dari stok tereservasi (${variant.reservedQuantity}).`,
-			fields: {
-				quantityDelta: `Minimal stok fisik adalah ${variant.reservedQuantity} pcs (delta minimal ${variant.reservedQuantity - variant.stockQuantity}).`,
-			},
-		};
-	}
-
-	return undefined;
-}
-
-const stockAdjustmentFormOpts = formOptions({
-	defaultValues: createDefaultAdjustmentValues(""),
-});
 
 function StockAdjustmentForm({
 	variant,

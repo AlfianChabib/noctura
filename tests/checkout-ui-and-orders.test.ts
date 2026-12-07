@@ -5,17 +5,17 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { testClient } from "hono/testing";
 import {
+	loadMidtransSnapScript,
+	resetMidtransSnapLoaderForTests,
+	resolveMidtransClientConfig,
+} from "@/hooks/use-midtrans-snap";
+import {
 	buildCheckoutPayload,
 	checkoutFormSchema,
 	createDefaultCheckoutFormValues,
 	createEmptyNewAddressValues,
 	validateCheckoutWithZod,
-} from "@/components/checkout/checkout-form-config";
-import {
-	loadMidtransSnapScript,
-	resetMidtransSnapLoaderForTests,
-	resolveMidtransClientConfig,
-} from "@/hooks/use-midtrans-snap";
+} from "@/lib/forms/checkout";
 import type { AuthEnv } from "@/server/middleware/auth";
 import { errorHandler } from "@/server/middleware/error-handler";
 import { createAddressesRoute } from "@/server/routes/addresses";

@@ -7,7 +7,7 @@ import { testClient } from "hono/testing";
 import {
 	getOrderStatusMeta,
 	ORDER_STATUS_TAB_OPTIONS,
-} from "@/components/orders/order-status-badge";
+} from "@/lib/orders/status";
 import { toOrdersListFilter, validateOrdersSearch } from "@/lib/params/orders";
 import {
 	orderDetailQueryOptions,

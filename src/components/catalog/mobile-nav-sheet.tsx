@@ -2,11 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { AnimatePresence } from "framer-motion";
 import { LogOut, User as UserIcon } from "lucide-react";
 import {
-	getUserDisplayName,
-	getUserInitials,
 	renderClientNavIcon,
 	renderStaffNavIcon,
-	type StorefrontSessionUser,
 } from "@/components/catalog/storefront-user-menu";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -16,6 +13,11 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { getRoleNavigationConfig } from "@/lib/role-navigation";
+import {
+	getUserDisplayName,
+	getUserInitials,
+	type StorefrontSessionUser,
+} from "@/lib/user-display";
 import type { GenderAudience } from "@/shared/schemas/catalog";
 import { uiActions } from "@/store/ui.store";
 

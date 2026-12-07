@@ -27,7 +27,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { formatIdr } from "@/lib/format";
+import { formatDateTimeOrNull, formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
 import {
 	adminOrderDetailQueryOptions,
@@ -35,18 +35,6 @@ import {
 } from "@/lib/queries/admin-orders";
 import { cn } from "@/lib/utils";
 import { toastActions } from "@/store/toast.store";
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatTimestamp(iso: string | null | undefined): string | null {
-	if (!iso) return null;
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return null;
-	return DATE_TIME_FORMATTER.format(parsed);
-}
 
 export const Route = createFileRoute("/_admin/admin/orders/$id")({
 	loader: async ({ context, params }) => {
@@ -172,7 +160,7 @@ function AdminOrderFulfillmentDetailPage() {
 						<strong className="text-foreground">{order.customerName}</strong> (
 						{order.customerEmailSnapshot}) · Dibayar:{" "}
 						<span className="font-mono">
-							{formatTimestamp(order.paidAt) ?? "Belum dibayar"}
+							{formatDateTimeOrNull(order.paidAt) ?? "Belum dibayar"}
 						</span>
 					</p>
 				</div>
@@ -471,7 +459,7 @@ function AdminOrderFulfillmentDetailPage() {
 								<div className="flex items-center justify-between">
 									<span className="text-muted-foreground">Waktu Kirim</span>
 									<span className="font-mono text-foreground">
-										{formatTimestamp(order.shipment.shippedAt)}
+										{formatDateTimeOrNull(order.shipment.shippedAt)}
 									</span>
 								</div>
 							)}

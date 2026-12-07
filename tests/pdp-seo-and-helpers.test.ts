@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterMediaByColor } from "@/components/catalog/product-gallery";
-import { convertMeasurementValue } from "@/components/catalog/size-guide-modal";
+import { convertMeasurementValue, filterMediaByColor } from "@/lib/catalog/pdp";
 import {
 	resolveInitialPdpSelection,
 	validatePdpSearch,

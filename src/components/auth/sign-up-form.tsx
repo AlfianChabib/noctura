@@ -1,15 +1,15 @@
 import { AlertCircle, CheckCircle2, UserPlus } from "lucide-react";
 import { useState } from "react";
-import {
-	ConsentCheckboxes,
-	type ConsentValuesState,
-	createInitialConsentValues,
-	toMandatoryConsentPayload,
-} from "@/components/privacy/consent-checkboxes";
+import { ConsentCheckboxes } from "@/components/privacy/consent-checkboxes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import {
+	type ConsentValuesState,
+	createInitialConsentValues,
+	toMandatoryConsentPayload,
+} from "@/lib/privacy/consents";
 import { cn } from "@/lib/utils";
 import { signUpInputSchema } from "@/shared/schemas/auth";
 import {

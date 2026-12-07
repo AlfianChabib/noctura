@@ -2,10 +2,8 @@ import { formOptions } from "@tanstack/react-form";
 import { z } from "zod";
 import {
 	formatFieldErrors,
-	useAppForm,
 	validateWithZodSchema,
-	withForm,
-} from "@/components/form";
+} from "@/lib/forms/validation";
 import {
 	type CheckoutInput,
 	MAX_CHECKOUT_NOTES_LENGTH,
@@ -232,6 +230,3 @@ export const checkoutFormOpts = formOptions({
 		onSubmit: ({ value }) => validateCheckoutWithZod(value),
 	},
 });
-
-export const useCheckoutAppForm = useAppForm;
-export const withCheckoutForm = withForm;

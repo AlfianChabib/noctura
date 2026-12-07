@@ -9,10 +9,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import {
@@ -39,8 +35,14 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { formatIdr } from "@/lib/admin/variant-matrix";
+import {
+	getProductStatusBadgeVariant,
+	productTableSortingToApiSort,
+	sortToProductTableSorting,
+} from "@/lib/admin/products";
+import { adminSortPaginateTableFeatures } from "@/lib/admin/table-helpers";
 import { api } from "@/lib/api-client";
+import { formatDateShortId, formatIdr } from "@/lib/format";
 import { buildFashionImageUrl } from "@/lib/imagekit";
 import {
 	adminProductsSearchParsers,
@@ -55,56 +57,12 @@ import {
 	getApiErrorMessage,
 } from "@/lib/queries/admin-catalog";
 import { cn } from "@/lib/utils";
-import {
-	type AdminProductSortOption,
-	PRODUCT_STATUSES,
-	type ProductStatus,
-} from "@/shared/schemas/catalog";
-
-const adminTableFeatures = tableFeatures({
-	rowSortingFeature,
-	rowPaginationFeature,
-});
+import { PRODUCT_STATUSES, type ProductStatus } from "@/shared/schemas/catalog";
 
 const columnHelper = createColumnHelper<
-	typeof adminTableFeatures,
+	typeof adminSortPaginateTableFeatures,
 	AdminProductRow
 >();
-
-function sortToTableSorting(sort: AdminProductSortOption): SortingState {
-	switch (sort) {
-		case "price_asc":
-			return [{ id: "price", desc: false }];
-		case "price_desc":
-			return [{ id: "price", desc: true }];
-		case "stock_asc":
-			return [{ id: "stock", desc: false }];
-		case "stock_desc":
-			return [{ id: "stock", desc: true }];
-		case "newest":
-			return [{ id: "updatedAt", desc: false }];
-		default:
-			return [{ id: "updatedAt", desc: true }];
-	}
-}
-
-function tableSortingToApiSort(sorting: SortingState): AdminProductSortOption {
-	const first = sorting[0];
-	if (!first) return "updated_desc";
-	if (first.id === "price") {
-		return first.desc ? "price_desc" : "price_asc";
-	}
-	if (first.id === "stock") {
-		return first.desc ? "stock_desc" : "stock_asc";
-	}
-	return first.desc ? "updated_desc" : "newest";
-}
-
-function statusBadgeVariant(status: ProductStatus) {
-	if (status === "published") return "success";
-	if (status === "draft") return "warning";
-	return "muted";
-}
 
 export const Route = createFileRoute("/_admin/admin/products/")({
 	validateSearch: validateAdminProductsSearch,
@@ -187,7 +145,7 @@ function AdminProductsPage() {
 	};
 
 	const sortingState = useMemo(
-		() => sortToTableSorting(filter.sort),
+		() => sortToProductTableSorting(filter.sort),
 		[filter.sort],
 	);
 
@@ -298,7 +256,10 @@ function AdminProductsPage() {
 					header: "Status",
 					enableSorting: false,
 					cell: ({ row }) => (
-						<Badge variant={statusBadgeVariant(row.original.status)} size="sm">
+						<Badge
+							variant={getProductStatusBadgeVariant(row.original.status)}
+							size="sm"
+						>
 							{row.original.status}
 						</Badge>
 					),
@@ -309,11 +270,7 @@ function AdminProductsPage() {
 					enableSorting: true,
 					cell: ({ row }) => (
 						<span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-							{new Date(row.original.updatedAt).toLocaleDateString("id-ID", {
-								day: "2-digit",
-								month: "short",
-								year: "numeric",
-							})}
+							{formatDateShortId(row.original.updatedAt)}
 						</span>
 					),
 				}),
@@ -371,7 +328,7 @@ function AdminProductsPage() {
 	);
 
 	const table = useTable({
-		features: adminTableFeatures,
+		features: adminSortPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,
@@ -387,7 +344,7 @@ function AdminProductsPage() {
 			const nextSorting =
 				typeof updater === "function" ? updater(sortingState) : updater;
 			void setParams({
-				sort: tableSortingToApiSort(nextSorting),
+				sort: productTableSortingToApiSort(nextSorting),
 				page: 1,
 			});
 		},

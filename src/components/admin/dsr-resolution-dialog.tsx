@@ -1,4 +1,3 @@
-import { formOptions } from "@tanstack/react-form";
 import { AnimatePresence } from "framer-motion";
 import {
 	AlertCircle,
@@ -14,7 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { DsrTimerBadge } from "@/components/admin/dsr-timer-badge";
-import { useAppForm, validateWithZodSchema } from "@/components/form";
+import { useAppForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +23,14 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { downloadJsonFile } from "@/lib/browser/download";
+import { formatDateTimeId } from "@/lib/format";
+import { dsrResolutionFormOpts } from "@/lib/forms/admin-operations";
+import { validateWithZodSchema } from "@/lib/forms/validation";
+import {
+	DSR_REQUEST_TYPE_LEGAL_LABELS,
+	DSR_STATUS_LABELS,
+} from "@/lib/privacy/dsr";
 import {
 	useAnonymizeByDsrMutation,
 	useExportAdminDsrMutation,
@@ -33,8 +40,6 @@ import {
 	ADMIN_MUTABLE_DSR_STATUSES,
 	type AdminDsrQueueItemDto,
 	type AnonymizeAccountResponse,
-	type DsrRequestType,
-	type DsrStatus,
 	dsrResolutionFormSchema,
 	type PortabilityExportResponse,
 } from "@/shared/schemas/privacy";
@@ -46,56 +51,6 @@ export interface DsrResolutionDialogProps {
 	ticket: AdminDsrQueueItemDto | null;
 	actorRole: string;
 }
-
-const DSR_REQUEST_TYPE_LABELS: Record<DsrRequestType, string> = {
-	access: "Akses Data (Pasal 6)",
-	rectification: "Koreksi Data (Pasal 7)",
-	erasure: "Penghapusan / Erasure (Pasal 8)",
-	withdraw_consent: "Pencabutan Persetujuan (Pasal 9)",
-	restriction: "Pembatasan Pemrosesan (Pasal 11)",
-	portability: "Portabilitas Data (Pasal 13)",
-};
-
-const DSR_STATUS_LABELS: Record<DsrStatus, string> = {
-	submitted: "Diajukan",
-	verifying: "Verifikasi Identitas",
-	in_progress: "Diproses DPO",
-	completed: "Selesai",
-	rejected: "Ditolak",
-};
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function formatDateTime(iso: string | null | undefined): string {
-	if (!iso) return "—";
-	const parsed = new Date(iso);
-	if (Number.isNaN(parsed.getTime())) return "—";
-	return DATE_TIME_FORMATTER.format(parsed);
-}
-
-function downloadJsonBundle(filename: string, data: unknown) {
-	const blob = new Blob([JSON.stringify(data, null, 2)], {
-		type: "application/json",
-	});
-	const url = URL.createObjectURL(blob);
-	const anchor = document.createElement("a");
-	anchor.href = url;
-	anchor.download = filename;
-	document.body.appendChild(anchor);
-	anchor.click();
-	anchor.remove();
-	URL.revokeObjectURL(url);
-}
-
-const dsrResolutionFormOpts = formOptions({
-	defaultValues: {
-		status: "in_progress" as (typeof ADMIN_MUTABLE_DSR_STATUSES)[number],
-		resolutionNotes: "",
-	},
-});
 
 function DsrResolutionContent({
 	ticket,
@@ -203,7 +158,7 @@ function DsrResolutionContent({
 				payload: trimmedPass ? { passphrase: trimmedPass } : {},
 			});
 			setExportResult(res);
-			downloadJsonBundle(res.filename, res.bundle);
+			downloadJsonFile(res.filename, res.bundle);
 			toastActions.success(
 				"Salinan JSON Terenkripsi Dibuat",
 				`Berkas ${res.filename} (AES-256-GCM) berhasil dibuat dan diunduh.`,
@@ -265,7 +220,7 @@ function DsrResolutionContent({
 								#{ticket.id.slice(0, 8)}
 							</span>
 							<Badge variant="outline" size="sm" className="font-mono">
-								{DSR_REQUEST_TYPE_LABELS[ticket.requestType]}
+								{DSR_REQUEST_TYPE_LEGAL_LABELS[ticket.requestType]}
 							</Badge>
 							<Badge variant="secondary" size="sm">
 								{DSR_STATUS_LABELS[ticket.status]}
@@ -299,7 +254,7 @@ function DsrResolutionContent({
 							Tanggal Pengajuan
 						</span>
 						<span className="font-mono text-foreground block mt-0.5">
-							{formatDateTime(ticket.createdAt)}
+							{formatDateTimeId(ticket.createdAt)}
 						</span>
 					</div>
 					<div>
@@ -307,7 +262,7 @@ function DsrResolutionContent({
 							Batas SLA 72 Jam Kalender
 						</span>
 						<span className="font-mono text-foreground block mt-0.5">
-							{formatDateTime(ticket.deadlineAt)}
+							{formatDateTimeId(ticket.deadlineAt)}
 						</span>
 					</div>
 				</div>
@@ -377,7 +332,7 @@ function DsrResolutionContent({
 							"Tidak ada catatan resolusi yang tersimpan."}
 					</p>
 					<p className="font-mono text-[10px] text-muted-foreground pt-1">
-						Diselesaikan pada: {formatDateTime(ticket.completedAt)} · Oleh:{" "}
+						Diselesaikan pada: {formatDateTimeId(ticket.completedAt)} · Oleh:{" "}
 						{ticket.handledBy ?? "Sistem"}
 					</p>
 					<div className="flex justify-end pt-3">

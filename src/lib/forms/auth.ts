@@ -1,5 +1,5 @@
 import { formOptions } from "@tanstack/react-form";
-import { useAppForm, validateWithZodSchema } from "@/components/form";
+import { validateWithZodSchema } from "@/lib/forms/validation";
 import { type SignInInput, signInInputSchema } from "@/shared/schemas/auth";
 
 export type SignInFormValues = SignInInput;
@@ -25,5 +25,3 @@ export const signInFormOpts = formOptions({
 		onSubmit: ({ value }) => validateSignInWithZod(value),
 	},
 });
-
-export const useSignInAppForm = useAppForm;

@@ -27,6 +27,7 @@ import {
 	type Product,
 	type ProductCategory,
 } from "@/data/catalog";
+import { getCatalogGridClass } from "@/lib/catalog/plp";
 import { COS_EASE } from "@/lib/motion";
 import {
 	addItemToBag,
@@ -210,18 +211,10 @@ function StorefrontPage() {
 		}, 30);
 	};
 
-	const gridClass = useMemo(() => {
-		switch (gridDensity) {
-			case "2":
-				return "grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-16";
-			case "3":
-				return "grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-12 sm:gap-x-6 lg:gap-x-7 lg:gap-y-14";
-			case "4":
-				return "grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-10 sm:gap-x-5 lg:gap-x-6 lg:gap-y-12";
-			case "minimal":
-				return "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-3 lg:gap-4";
-		}
-	}, [gridDensity]);
+	const gridClass = useMemo(
+		() => getCatalogGridClass(gridDensity),
+		[gridDensity],
+	);
 
 	return (
 		<MotionConfig reducedMotion="user">

@@ -1,8 +1,7 @@
-import { formOptions } from "@tanstack/react-form";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Ban, CheckCircle2, ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import { useAppForm, validateWithZodSchema } from "@/components/form";
+import { useAppForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,13 +10,18 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { formatDateTimeId } from "@/lib/format";
+import {
+	BAN_DURATION_OPTIONS,
+	userBanFormOpts,
+} from "@/lib/forms/admin-operations";
+import { validateWithZodSchema } from "@/lib/forms/validation";
 import {
 	useBanUserMutation,
 	useUnbanUserMutation,
 } from "@/lib/queries/admin-users";
 import {
 	type AdminUserRowDto,
-	type BanDurationPreset,
 	userBanFormSchema,
 } from "@/shared/schemas/admin-users";
 import { toastActions } from "@/store/toast.store";
@@ -28,29 +32,6 @@ export interface UserBanDialogProps {
 	user: AdminUserRowDto | null;
 	currentAdminId: string;
 }
-
-const BAN_DURATION_OPTIONS: ReadonlyArray<{
-	value: BanDurationPreset;
-	label: string;
-}> = [
-	{ value: "24h", label: "24 Jam (Suspensi Sementara)" },
-	{ value: "7d", label: "7 Hari" },
-	{ value: "30d", label: "30 Hari" },
-	{ value: "90d", label: "90 Hari" },
-	{ value: "permanent", label: "Permanen (Tanpa Batas Kedaluwarsa)" },
-];
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-const userBanFormOpts = formOptions({
-	defaultValues: {
-		banReason: "",
-		durationPreset: "30d" as BanDurationPreset,
-	},
-});
 
 function UserBanForm({
 	user,
@@ -186,7 +167,7 @@ function UserBanForm({
 						<p className="font-mono text-[11px] text-muted-foreground">
 							Berlaku hingga:{" "}
 							{user.banExpires
-								? DATE_TIME_FORMATTER.format(new Date(user.banExpires))
+								? formatDateTimeId(user.banExpires)
 								: "Permanen (tanpa batas waktu)"}
 						</p>
 					</div>

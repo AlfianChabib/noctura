@@ -1,11 +1,6 @@
 import { Badge } from "@/components/ui/badge";
-import { formatIdr } from "@/lib/format";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
 import type { PaymentRefundDto } from "@/shared/schemas/refunds";
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
 
 export function AdminRefundLedgerRow({ refund }: { refund: PaymentRefundDto }) {
 	return (
@@ -26,7 +21,7 @@ export function AdminRefundLedgerRow({ refund }: { refund: PaymentRefundDto }) {
 			</td>
 			<td className="py-3 font-mono text-[11px] text-muted-foreground">
 				{refund.bankConfirmedAt
-					? DATE_TIME_FORMATTER.format(new Date(refund.bankConfirmedAt))
+					? formatDateTimeId(refund.bankConfirmedAt)
 					: "Menunggu konfirmasi"}
 			</td>
 		</tr>

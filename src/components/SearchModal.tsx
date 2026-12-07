@@ -7,6 +7,10 @@ import {
 	type Product,
 	type ProductCategory,
 } from "@/data/catalog";
+import {
+	QUICK_SEARCH_CATEGORIES,
+	TRENDING_SEARCH_KEYWORDS,
+} from "@/lib/catalog/plp";
 import { COS_EASE } from "@/lib/motion";
 import {
 	type CountryConfig,
@@ -14,24 +18,6 @@ import {
 	SUPPORTED_COUNTRIES,
 } from "@/lib/storeLogic";
 import { cn } from "@/lib/utils";
-
-const TRENDING_KEYWORDS = [
-	"Cashmere Knit",
-	"Double-Breasted Wool Overcoat",
-	"Wide-Leg Pleated Wool Trousers",
-	"Folded Leather Atelier Tote",
-	"Concealed-Placket Trench Coat",
-	"Sculpted Organic Poplin Shirt",
-];
-
-const QUICK_CATEGORIES: ProductCategory[] = [
-	"All",
-	"Women",
-	"Men",
-	"Outerwear",
-	"Knitwear",
-	"Accessories",
-];
 
 export interface SearchModalProps {
 	open: boolean;
@@ -99,7 +85,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 		const normalized = query.trim().toLowerCase();
 		if (!normalized) return [];
 
-		return TRENDING_KEYWORDS.filter((k) =>
+		return TRENDING_SEARCH_KEYWORDS.filter((k) =>
 			k.toLowerCase().includes(normalized),
 		);
 	}, [query]);
@@ -186,7 +172,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 								Trending Searches
 							</p>
 							<div className="flex flex-wrap items-center gap-2 pt-1">
-								{TRENDING_KEYWORDS.map((term) => (
+								{TRENDING_SEARCH_KEYWORDS.map((term) => (
 									<button
 										key={term}
 										type="button"
@@ -211,7 +197,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 									Categories
 								</p>
 								<div className="flex flex-wrap items-center gap-2 pt-1">
-									{QUICK_CATEGORIES.map((cat) => (
+									{QUICK_SEARCH_CATEGORIES.map((cat) => (
 										<button
 											key={cat}
 											type="button"

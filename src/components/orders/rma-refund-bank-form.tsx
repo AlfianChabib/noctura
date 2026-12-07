@@ -1,17 +1,17 @@
 import { AlertCircle, CheckCircle2, Landmark } from "lucide-react";
 import { useState } from "react";
+import { useAppForm } from "@/components/form";
+import {
+	createEmptyManualBankFormValues,
+	manualBankFormOpts,
+	validateManualBankWithZod,
+} from "@/lib/forms/rma";
+import { BANK_SELECT_OPTIONS } from "@/lib/orders/rma";
 import {
 	ReturnApiError,
 	useSubmitRefundBankInfoMutation,
 } from "@/lib/queries/returns";
-import { INDONESIAN_BANK_OPTIONS } from "@/shared/schemas/refunds";
 import type { RmaRefundSummaryDto } from "@/shared/schemas/returns";
-import {
-	createEmptyManualBankFormValues,
-	manualBankFormOpts,
-	useRmaAppForm,
-	validateManualBankWithZod,
-} from "./rma-form-config";
 
 export interface RmaRefundBankFormProps {
 	orderId: string;
@@ -20,11 +20,6 @@ export interface RmaRefundBankFormProps {
 	existingRefund: RmaRefundSummaryDto | null;
 	requiresManualTransfer: boolean;
 }
-
-const BANK_SELECT_OPTIONS = INDONESIAN_BANK_OPTIONS.map((bank) => ({
-	value: bank,
-	label: bank,
-}));
 
 export function RmaRefundBankForm({
 	orderId,
@@ -42,7 +37,7 @@ export function RmaRefundBankForm({
 		existingRefund?.status === "confirmed" ||
 		existingRefund?.status === "processing";
 
-	const form = useRmaAppForm({
+	const form = useAppForm({
 		...manualBankFormOpts,
 		defaultValues: createEmptyManualBankFormValues({
 			bankName: initialBank?.bankName ?? "BCA",

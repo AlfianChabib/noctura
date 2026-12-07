@@ -12,17 +12,10 @@ import {
 	CardDescription,
 	CardHeader,
 } from "@/components/ui/card";
+import { validateLoginSearch } from "@/lib/params/auth";
 import { cn } from "@/lib/utils";
 import { getSessionFn } from "@/server/auth-helpers";
-import {
-	resolvePostLoginRedirect,
-	sanitizeRedirectPath,
-} from "@/shared/utils/redirect";
-
-interface LoginSearchParams {
-	redirect?: string;
-	mode?: "signin" | "register";
-}
+import { resolvePostLoginRedirect } from "@/shared/utils/redirect";
 
 export const Route = createFileRoute("/auth/login")({
 	head: () => ({
@@ -31,12 +24,7 @@ export const Route = createFileRoute("/auth/login")({
 			{ name: "robots", content: "noindex, nofollow" },
 		],
 	}),
-	validateSearch: (search: Record<string, unknown>): LoginSearchParams => {
-		return {
-			redirect: sanitizeRedirectPath(search.redirect),
-			mode: search.mode === "register" ? "register" : "signin",
-		};
-	},
+	validateSearch: validateLoginSearch,
 	beforeLoad: async ({ search }) => {
 		const session = await getSessionFn();
 		if (!session?.user || session.user.banned || session.user.deletedAt) {

@@ -1,8 +1,7 @@
-import { formOptions } from "@tanstack/react-form";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Info, Truck } from "lucide-react";
 import { useState } from "react";
-import { useAppForm, validateWithZodSchema } from "@/components/form";
+import { useAppForm } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -10,15 +9,13 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { inputAwbFormOpts } from "@/lib/forms/admin-operations";
+import { validateWithZodSchema } from "@/lib/forms/validation";
 import {
 	type AdminOrderRow,
 	useShipOrderMutation,
 } from "@/lib/queries/admin-orders";
-import {
-	awbNumberSchema,
-	type ShipOrderInput,
-	shipOrderInputSchema,
-} from "@/shared/schemas/orders";
+import { awbNumberSchema, shipOrderInputSchema } from "@/shared/schemas/orders";
 import { requiresRecipientLastPhone } from "@/shared/schemas/tracking";
 import { toastActions } from "@/store/toast.store";
 
@@ -28,12 +25,6 @@ export interface InputAwbDialogProps {
 	order: AdminOrderRow | null;
 	onShipped?: (order: AdminOrderRow) => void;
 }
-
-const inputAwbFormOpts = formOptions({
-	defaultValues: {
-		awbNumber: "",
-	} satisfies ShipOrderInput,
-});
 
 function InputAwbForm({
 	order,

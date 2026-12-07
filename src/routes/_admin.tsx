@@ -10,8 +10,6 @@ import { AnimatePresence } from "framer-motion";
 import { LogOut, Menu, Store } from "lucide-react";
 import { useState } from "react";
 import {
-	getUserDisplayName,
-	getUserInitials,
 	renderClientNavIcon,
 	renderStaffNavIcon,
 	StorefrontAuthControl,
@@ -29,6 +27,7 @@ import { authClient } from "@/lib/auth-client";
 import { cartKeys } from "@/lib/queries/cart";
 import { wishlistKeys } from "@/lib/queries/wishlist";
 import { getRoleNavigationConfig } from "@/lib/role-navigation";
+import { getUserDisplayName, getUserInitials } from "@/lib/user-display";
 import { getSessionFn } from "@/server/auth-helpers";
 import { toastActions } from "@/store/toast.store";
 
@@ -126,30 +125,6 @@ function AdminLayout() {
 								ATELIER OPS
 							</span>
 						</Link>
-
-						{/* <nav className="hidden lg:flex items-center gap-5 text-xs uppercase tracking-widest text-muted-foreground font-sans">
-							{roleConfig.staffLinks.map((item) => (
-								<Link
-									key={item.id}
-									to={item.to}
-									activeOptions={
-										item.id === "dashboard" ? { exact: true } : undefined
-									}
-									activeProps={{ className: "text-foreground font-medium" }}
-									className="hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap [&_svg]:size-3.5"
-								>
-									{renderStaffNavIcon(item.id)}
-									<span>{item.shortLabel}</span>
-								</Link>
-							))}
-							<Link
-								to="/"
-								className="hover:text-foreground transition-colors flex items-center gap-1.5 whitespace-nowrap"
-							>
-								<Store className="h-3.5 w-3.5" />
-								View Store
-							</Link>
-						</nav> */}
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0">
@@ -157,7 +132,6 @@ function AdminLayout() {
 						<StorefrontAuthControl
 							mounted
 							user={{ ...user, role }}
-							// surface="admin"
 							isSigningOut={isSigningOut}
 							onSignOut={handleSignOut}
 						/>
@@ -299,7 +273,9 @@ function AdminLayout() {
 					<p className="font-mono text-[11px] tracking-widest uppercase">
 						NOCTURA ATELIER • PORTAL OPERASIONAL STAF
 					</p>
-					<p className="text-[11px]">Peran Aktif: {roleConfig.roleLabel}</p>
+					<p className="text-[11px] uppercase">
+						Active Role: {roleConfig.roleLabel}
+					</p>
 				</div>
 			</footer>
 		</div>

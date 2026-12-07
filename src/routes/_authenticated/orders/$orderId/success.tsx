@@ -16,7 +16,8 @@ import { useState } from "react";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
 import { useMidtransSnap } from "@/hooks/use-midtrans-snap";
-import { formatIdr } from "@/lib/format";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
+import { validateOrderSuccessSearch } from "@/lib/params/order-success";
 import { useRetryPaymentMutation } from "@/lib/queries/checkout";
 import {
 	orderDetailQueryOptions,
@@ -24,18 +25,9 @@ import {
 	useOrderDetailQuery,
 } from "@/lib/queries/orders";
 
-interface OrderSuccessSearch {
-	status?: "success" | "pending";
-}
-
 export const Route = createFileRoute("/_authenticated/orders/$orderId/success")(
 	{
-		validateSearch: (search: Record<string, unknown>): OrderSuccessSearch => ({
-			status:
-				search.status === "pending" || search.status === "success"
-					? search.status
-					: undefined,
-		}),
+		validateSearch: validateOrderSuccessSearch,
 		loader: async ({ context, params }) => {
 			await context.queryClient.query(orderDetailQueryOptions(params.orderId));
 		},
@@ -188,10 +180,7 @@ function OrderSuccessPage() {
 							Tanggal Pemesanan
 						</p>
 						<p className="text-foreground">
-							{new Date(order.createdAt).toLocaleString("id-ID", {
-								dateStyle: "medium",
-								timeStyle: "short",
-							})}
+							{formatDateTimeId(order.createdAt)}
 						</p>
 					</div>
 					<div className="space-y-1">

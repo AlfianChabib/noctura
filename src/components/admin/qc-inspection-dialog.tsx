@@ -1,4 +1,3 @@
-import { formOptions } from "@tanstack/react-form";
 import { AnimatePresence } from "framer-motion";
 import {
 	AlertCircle,
@@ -11,11 +10,7 @@ import {
 	ImageUpload,
 	type ImageUploadValue,
 } from "@/components/common/image-upload";
-import {
-	FormFieldShell,
-	useAppForm,
-	validateWithZodSchema,
-} from "@/components/form";
+import { FormFieldShell, useAppForm } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -25,6 +20,14 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { COURIER_SELECT_OPTIONS } from "@/lib/checkout/shipping-ui";
+import {
+	normalizeQcInspectionPayload,
+	QC_CHECKLIST_ITEMS,
+	type QcChecklistKey,
+	qcInspectionFormOpts,
+} from "@/lib/forms/admin-inventory";
+import { validateWithZodSchema } from "@/lib/forms/validation";
 import { useCompleteQcMutation } from "@/lib/queries/admin-refunds";
 import { cn } from "@/lib/utils";
 import {
@@ -32,7 +35,6 @@ import {
 	qcRmaInspectionSchema,
 	type RmaRequestDto,
 } from "@/shared/schemas/returns";
-import { SUPPORTED_COURIERS } from "@/shared/schemas/shipping";
 import { toastActions } from "@/store/toast.store";
 
 export interface QcInspectionDialogProps {
@@ -41,44 +43,6 @@ export interface QcInspectionDialogProps {
 	rma: RmaRequestDto | null;
 	onCompleted?: (rma: RmaRequestDto) => void;
 }
-
-const COURIER_SELECT_OPTIONS = SUPPORTED_COURIERS.map((code) => ({
-	value: code,
-	label: code.toUpperCase(),
-}));
-
-const QC_CHECKLIST_ITEMS = [
-	{
-		id: "hangtagIntact",
-		label: "Hangtag dan segel label asli masih terpasang utuh",
-	},
-	{
-		id: "cleanCondition",
-		label: "Tidak terdapat noda, sobekan baru, atau bau parfum menyengat",
-	},
-	{
-		id: "sizeLabelMatch",
-		label: "Label ukuran & SKU fisik sesuai dengan item pengajuan retur",
-	},
-] as const;
-
-type QcChecklistKey = (typeof QC_CHECKLIST_ITEMS)[number]["id"];
-
-function createDefaultQcValues(): QcRmaInspectionInput {
-	return {
-		qcResult: "qc_passed",
-		qcNotes: "",
-		qcEvidenceUrls: [],
-		restockReturnedItem: true,
-		exchangeCourierCode: "jne",
-		exchangeCourierService: "REG",
-		exchangeAwbNumber: "",
-	};
-}
-
-const qcInspectionFormOpts = formOptions({
-	defaultValues: createDefaultQcValues(),
-});
 
 function QcInspectionForm({
 	rma,
@@ -100,29 +64,12 @@ function QcInspectionForm({
 
 	const isSizeExchange = rma.requestType === "size_exchange";
 
-	const normalizePayload = (
-		raw: QcRmaInspectionInput,
-	): QcRmaInspectionInput => {
-		const evidenceUrls = qcUploads.map((item) => item.url);
-		return {
-			qcResult: raw.qcResult,
-			qcNotes: raw.qcNotes?.trim() ? raw.qcNotes.trim() : undefined,
-			qcEvidenceUrls: evidenceUrls.length > 0 ? evidenceUrls : undefined,
-			restockReturnedItem:
-				raw.qcResult === "qc_passed" ? raw.restockReturnedItem : false,
-			...(raw.qcResult === "qc_passed" && isSizeExchange
-				? {
-						exchangeCourierCode: raw.exchangeCourierCode || undefined,
-						exchangeCourierService: raw.exchangeCourierService?.trim()
-							? raw.exchangeCourierService.trim()
-							: undefined,
-						exchangeAwbNumber: raw.exchangeAwbNumber?.trim()
-							? raw.exchangeAwbNumber.trim()
-							: undefined,
-					}
-				: {}),
-		};
-	};
+	const normalizePayload = (raw: QcRmaInspectionInput) =>
+		normalizeQcInspectionPayload(
+			raw,
+			qcUploads.map((item) => item.url),
+			isSizeExchange,
+		);
 
 	const form = useAppForm({
 		...qcInspectionFormOpts,

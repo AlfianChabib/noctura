@@ -10,31 +10,14 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { resolveDefaultWishlistVariant } from "@/lib/catalog/pdp";
 import { formatIdr } from "@/lib/format";
 import { buildFashionImageUrl, buildFashionLqipUrl } from "@/lib/imagekit";
 import { useAddCartItemMutation } from "@/lib/queries/cart";
 import { useToggleWishlistMutation } from "@/lib/queries/wishlist";
-import type {
-	WishlistItem,
-	WishlistVariantOption,
-} from "@/shared/types/wishlist";
+import type { WishlistItem } from "@/shared/types/wishlist";
 import { toastActions } from "@/store/toast.store";
 import { uiActions } from "@/store/ui.store";
-
-function resolveDefaultVariant(
-	item: WishlistItem,
-	overrideVariantId?: string,
-): WishlistVariantOption | null {
-	if (overrideVariantId) {
-		const matched = item.variants.find((v) => v.id === overrideVariantId);
-		if (matched) return matched;
-	}
-	if (item.selectedVariant && item.selectedVariant.availableQuantity > 0) {
-		return item.selectedVariant;
-	}
-	const firstInStock = item.variants.find((v) => v.availableQuantity > 0);
-	return firstInStock ?? item.selectedVariant ?? item.variants[0] ?? null;
-}
 
 export function WishlistProductCard({ item }: { item: WishlistItem }) {
 	const [selectedVariantByProduct, setSelectedVariantByProduct] = useState<
@@ -44,7 +27,7 @@ export function WishlistProductCard({ item }: { item: WishlistItem }) {
 	const addCartItemMutation = useAddCartItemMutation();
 
 	const activeVariant = useMemo(
-		() => resolveDefaultVariant(item, selectedVariantByProduct),
+		() => resolveDefaultWishlistVariant(item, selectedVariantByProduct),
 		[item, selectedVariantByProduct],
 	);
 

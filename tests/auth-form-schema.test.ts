@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateSignInWithZod } from "@/components/auth/sign-in-form-config";
+import { validateSignInWithZod } from "@/lib/forms/auth";
 import { signInInputSchema } from "@/shared/schemas/auth";
 
 test("signInInputSchema and validateSignInWithZod validate credentials cleanly", () => {

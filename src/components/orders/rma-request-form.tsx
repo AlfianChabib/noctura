@@ -4,28 +4,26 @@ import {
 	ImageUpload,
 	type ImageUploadValue,
 } from "@/components/common/image-upload";
+import { useAppForm } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import { formatIdr } from "@/lib/format";
+import {
+	createEmptyRmaFormValues,
+	rmaFormOpts,
+	validateRmaWithZod,
+} from "@/lib/forms/rma";
+import { formatFieldErrors } from "@/lib/forms/validation";
+import {
+	RMA_REASON_CODE_OPTIONS,
+	RMA_REQUEST_TYPE_OPTIONS,
+} from "@/lib/orders/rma";
 import { ReturnApiError, useCreateRmaMutation } from "@/lib/queries/returns";
 import type { CheckoutOrderItemResponse } from "@/shared/schemas/checkout";
 import {
 	MAX_EVIDENCE_URLS,
 	type ReplacementVariantOption,
-	RMA_REASON_CODES,
-	RMA_REQUEST_TYPES,
 	type RmaRequestDto,
 } from "@/shared/schemas/returns";
-import {
-	createEmptyRmaFormValues,
-	formatFieldErrors,
-	rmaFormOpts,
-	useRmaAppForm,
-	validateRmaWithZod,
-} from "./rma-form-config";
-import {
-	getRmaReasonCodeLabel,
-	getRmaRequestTypeLabel,
-} from "./rma-status-badge";
 
 export interface RmaRequestFormProps {
 	orderId: string;
@@ -34,16 +32,6 @@ export interface RmaRequestFormProps {
 	replacementOptionsByOrderItemId: Record<string, ReplacementVariantOption[]>;
 	onSubmitted?: (created: RmaRequestDto) => void;
 }
-
-const REQUEST_TYPE_OPTIONS = RMA_REQUEST_TYPES.map((value) => ({
-	value,
-	label: getRmaRequestTypeLabel(value),
-}));
-
-const REASON_CODE_OPTIONS = RMA_REASON_CODES.map((value) => ({
-	value,
-	label: getRmaReasonCodeLabel(value),
-}));
 
 export function RmaRequestForm({
 	orderId,
@@ -73,7 +61,7 @@ export function RmaRequestForm({
 
 	const defaultOrderItemId = eligibleItems[0]?.id ?? "";
 
-	const form = useRmaAppForm({
+	const form = useAppForm({
 		...rmaFormOpts,
 		defaultValues: createEmptyRmaFormValues(defaultOrderItemId),
 		validators: {
@@ -200,7 +188,7 @@ export function RmaRequestForm({
 					{(field) => (
 						<field.SelectField
 							label="Jenis Resolusi RMA"
-							options={REQUEST_TYPE_OPTIONS}
+							options={RMA_REQUEST_TYPE_OPTIONS}
 							description="Pilih Tukar Ukuran untuk menukar ke ukuran/varian lain, atau Refund untuk pengembalian dana."
 						/>
 					)}
@@ -210,7 +198,7 @@ export function RmaRequestForm({
 					{(field) => (
 						<field.SelectField
 							label="Alasan Pengajuan"
-							options={REASON_CODE_OPTIONS}
+							options={RMA_REASON_CODE_OPTIONS}
 						/>
 					)}
 				</form.AppField>

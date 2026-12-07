@@ -7,6 +7,10 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import {
+	convertMeasurementValue,
+	formatDimensionHeader,
+} from "@/lib/catalog/pdp";
 import type { StorefrontProductDetail } from "@/lib/queries/storefront-catalog";
 import { cn } from "@/lib/utils";
 import type { SizeGuideUnit } from "@/shared/schemas/catalog";
@@ -17,46 +21,6 @@ export interface SizeGuideModalProps {
 	sizeGuide: NonNullable<StorefrontProductDetail["sizeGuide"]>;
 	productName: string;
 	fitType?: string | null;
-}
-
-const KNOWN_DIMENSION_LABELS: Record<string, string> = {
-	chestWidthCm: "Chest Width",
-	bodyLengthCm: "Body Length",
-	waistWidthCm: "Waist Width",
-	hipWidthCm: "Hip Width",
-	sleeveLengthCm: "Sleeve Length",
-	shoulderWidthCm: "Shoulder Width",
-	inseamCm: "Inseam",
-};
-
-function formatDimensionHeader(key: string): string {
-	if (KNOWN_DIMENSION_LABELS[key]) {
-		return KNOWN_DIMENSION_LABELS[key];
-	}
-	return key
-		.replace(/Cm$/i, "")
-		.replace(/([a-z])([A-Z])/g, "$1 $2")
-		.replace(/[_-]+/g, " ")
-		.replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-export function convertMeasurementValue(
-	value: string | number | undefined,
-	sourceUnit: SizeGuideUnit,
-	targetUnit: SizeGuideUnit,
-): string {
-	if (value === undefined || value === null || value === "") {
-		return "—";
-	}
-	if (typeof value === "string") {
-		return value;
-	}
-	if (sourceUnit === targetUnit) {
-		return Number.isInteger(value) ? String(value) : value.toFixed(1);
-	}
-	const converted =
-		sourceUnit === "cm" && targetUnit === "inch" ? value / 2.54 : value * 2.54;
-	return converted.toFixed(1);
 }
 
 export function SizeGuideModal({

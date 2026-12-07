@@ -14,14 +14,14 @@ import { useState } from "react";
 import { RmaRefundBankForm } from "@/components/orders/rma-refund-bank-form";
 import { RmaRequestForm } from "@/components/orders/rma-request-form";
 import { RmaShipBackForm } from "@/components/orders/rma-ship-back-form";
+import { RmaStatusBadge } from "@/components/orders/rma-status-badge";
+import { Button } from "@/components/ui/button";
+import { formatDateTimeId, formatIdr } from "@/lib/format";
+import { buildFashionImageUrl } from "@/lib/imagekit";
 import {
 	getRmaReasonCodeLabel,
 	getRmaRequestTypeLabel,
-	RmaStatusBadge,
-} from "@/components/orders/rma-status-badge";
-import { Button } from "@/components/ui/button";
-import { formatIdr } from "@/lib/format";
-import { buildFashionImageUrl } from "@/lib/imagekit";
+} from "@/lib/orders/rma";
 import {
 	orderDetailQueryOptions,
 	useOrderDetailQuery,
@@ -41,11 +41,6 @@ export const Route = createFileRoute("/_authenticated/orders/$id/return")({
 		]);
 	},
 	component: OrderReturnPage,
-});
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
 });
 
 function OrderReturnPage() {
@@ -191,9 +186,7 @@ function OrderReturnPage() {
 						</p>
 						<p className="font-mono text-foreground">
 							{order.shipment.deliveredAt
-								? DATE_TIME_FORMATTER.format(
-										new Date(order.shipment.deliveredAt),
-									)
+								? formatDateTimeId(order.shipment.deliveredAt)
 								: "Belum tercatat"}
 						</p>
 					</div>
@@ -202,9 +195,7 @@ function OrderReturnPage() {
 							Batas Akhir Retur H+7
 						</p>
 						<p className="font-mono text-foreground">
-							{returnWindow.deadlineAt
-								? DATE_TIME_FORMATTER.format(new Date(returnWindow.deadlineAt))
-								: "—"}
+							{formatDateTimeId(returnWindow.deadlineAt)}
 						</p>
 					</div>
 				</div>
@@ -265,9 +256,8 @@ function OrderReturnPage() {
 											</span>
 										</div>
 										<p className="text-[11px] text-muted-foreground">
-											Diajukan pada{" "}
-											{DATE_TIME_FORMATTER.format(new Date(rma.createdAt))} ·
-											Alasan: {getRmaReasonCodeLabel(rma.reasonCode)}
+											Diajukan pada {formatDateTimeId(rma.createdAt)} · Alasan:{" "}
+											{getRmaReasonCodeLabel(rma.reasonCode)}
 										</p>
 									</div>
 
@@ -428,9 +418,7 @@ function OrderReturnPage() {
 												{rma.refund.bankConfirmedAt && (
 													<p className="text-emerald-700 dark:text-emerald-400">
 														Dikonfirmasi bank pada{" "}
-														{DATE_TIME_FORMATTER.format(
-															new Date(rma.refund.bankConfirmedAt),
-														)}
+														{formatDateTimeId(rma.refund.bankConfirmedAt)}
 													</p>
 												)}
 												{rma.refund.manualBankInfo?.proofImageUrl && (

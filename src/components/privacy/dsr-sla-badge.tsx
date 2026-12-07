@@ -1,18 +1,7 @@
 import { AlertTriangle, Clock, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type {
-	DsrRequestDto,
-	DsrSlaState,
-	DsrStatus,
-} from "@/shared/schemas/privacy";
-
-export const DSR_STATUS_LABELS: Record<DsrStatus, string> = {
-	submitted: "Diajukan",
-	verifying: "Verifikasi Identitas",
-	in_progress: "Diproses DPO",
-	completed: "Selesai",
-	rejected: "Ditolak",
-};
+import { DSR_STATUS_LABELS } from "@/lib/privacy/dsr";
+import type { DsrRequestDto, DsrSlaState } from "@/shared/schemas/privacy";
 
 export function DsrSlaBadge({ ticket }: { ticket: DsrRequestDto }) {
 	const state: DsrSlaState = ticket.slaState;

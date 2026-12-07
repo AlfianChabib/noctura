@@ -8,77 +8,15 @@ import { StorefrontShell } from "@/components/catalog/storefront-shell";
 import { HeroSection } from "@/components/HeroSection";
 import { NewsletterSection } from "@/components/NewsletterSection";
 import { Button } from "@/components/ui/button";
-import { HERO_MEDIA } from "@/data/catalog";
 import { getBaseUrl } from "@/lib/api-client";
-import { toStorefrontCatalogFilter } from "@/lib/params/catalog-products";
 import {
 	catalogFacetsQueryOptions,
 	productsQueryOptions,
 } from "@/lib/queries/storefront-catalog";
-
-const HOME_FEATURED_FILTER = toStorefrontCatalogFilter({
-	page: 1,
-	limit: 8,
-	sort: "newest",
-});
-
-export function buildHomeHeadMetadata(origin: string) {
-	const cleanOrigin = origin.replace(/\/+$/, "");
-	const canonicalUrl = cleanOrigin;
-	const title = "NOCTURA — Architectural Fashion Storefront";
-	const description =
-		"Centred on impeccable craftsmanship, the NOCTURA collection is led by modern suiting, boiled wool outerwear, and assured foundational pieces.";
-	const ogImage = `${cleanOrigin}${HERO_MEDIA.image}`;
-
-	const jsonLd = [
-		{
-			"@context": "https://schema.org",
-			"@type": "WebSite",
-			name: "NOCTURA",
-			url: cleanOrigin,
-		},
-		{
-			"@context": "https://schema.org",
-			"@type": "Organization",
-			name: "NOCTURA",
-			url: cleanOrigin,
-		},
-	];
-
-	return {
-		meta: [
-			{ title },
-			{ name: "description", content: description },
-			{ property: "og:site_name", content: "NOCTURA" },
-			{ property: "og:title", content: title },
-			{ property: "og:description", content: description },
-			{ property: "og:url", content: canonicalUrl },
-			{ property: "og:type", content: "website" },
-			{ property: "og:image", content: ogImage },
-			{ name: "twitter:card", content: "summary_large_image" },
-			{ name: "twitter:title", content: title },
-			{ name: "twitter:description", content: description },
-			{ name: "twitter:image", content: ogImage },
-		],
-		links: [
-			{ rel: "canonical", href: canonicalUrl },
-			{
-				rel: "preload",
-				as: "image",
-				href: HERO_MEDIA.image,
-				imageSrcSet: HERO_MEDIA.srcSet,
-				imageSizes: "(max-width: 1440px) 100vw, 1440px",
-				fetchPriority: "high" as const,
-			},
-		],
-		scripts: [
-			{
-				type: "application/ld+json",
-				children: JSON.stringify(jsonLd),
-			},
-		],
-	};
-}
+import {
+	buildHomeHeadMetadata,
+	HOME_FEATURED_FILTER,
+} from "@/lib/seo/storefront-seo";
 
 export const Route = createFileRoute("/")({
 	loader: async ({ context }) => {

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImageUpload } from "@/components/common/image-upload";
+import { useAppForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,8 +13,17 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import {
+	PRODUCT_GENDER_OPTIONS,
+	PRODUCT_STATUS_OPTIONS,
+} from "@/lib/admin/products";
 import { slugifyText, suggestParentSku } from "@/lib/admin/variant-matrix";
 import { api } from "@/lib/api-client";
+import {
+	type ProductFormValues,
+	productFormOpts,
+	validateProductWithZod,
+} from "@/lib/forms/admin-product";
 import {
 	adminCatalogKeys,
 	type CategoryOption,
@@ -21,13 +31,6 @@ import {
 	getApiErrorMessage,
 	type SizeGuideOption,
 } from "@/lib/queries/admin-catalog";
-import { GENDER_AUDIENCES, PRODUCT_STATUSES } from "@/shared/schemas/catalog";
-import {
-	type ProductFormValues,
-	productFormOpts,
-	useProductAppForm,
-	validateProductWithZod,
-} from "./product-form-config";
 import { VariantMatrixEditor } from "./variant-matrix-editor";
 
 export interface ProductFormProps {
@@ -38,16 +41,6 @@ export interface ProductFormProps {
 	collections: readonly CollectionOption[];
 	sizeGuides: readonly SizeGuideOption[];
 }
-
-const STATUS_OPTIONS = PRODUCT_STATUSES.map((value) => ({
-	value,
-	label: value.toUpperCase(),
-}));
-
-const GENDER_OPTIONS = GENDER_AUDIENCES.map((value) => ({
-	value,
-	label: value.toUpperCase(),
-}));
 
 export function ProductForm({
 	mode,
@@ -102,7 +95,7 @@ export function ProductForm({
 		},
 	});
 
-	const form = useProductAppForm({
+	const form = useAppForm({
 		...productFormOpts,
 		defaultValues: initialValues,
 		validators: {
@@ -339,7 +332,7 @@ export function ProductForm({
 								<field.SelectField
 									id="product-status"
 									label="Status Publikasi"
-									options={STATUS_OPTIONS}
+									options={PRODUCT_STATUS_OPTIONS}
 								/>
 							)}
 						</form.AppField>
@@ -360,7 +353,7 @@ export function ProductForm({
 								<field.SelectField
 									id="product-gender"
 									label="Target Gender"
-									options={GENDER_OPTIONS}
+									options={PRODUCT_GENDER_OPTIONS}
 								/>
 							)}
 						</form.AppField>

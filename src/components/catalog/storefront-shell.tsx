@@ -3,16 +3,15 @@ import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import type * as React from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import {
-	buildLoginRedirectHref,
-	StorefrontAuthControl,
-} from "@/components/catalog/storefront-user-menu";
+import { StorefrontAuthControl } from "@/components/catalog/storefront-user-menu";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { Input } from "@/components/ui/input";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { authClient } from "@/lib/auth-client";
+import { STOREFRONT_DEPARTMENT_LINKS } from "@/lib/catalog/plp";
 import { cartKeys } from "@/lib/queries/cart";
 import { useWishlistQuery, wishlistKeys } from "@/lib/queries/wishlist";
+import { buildLoginRedirectHref } from "@/lib/user-display";
 import { cn } from "@/lib/utils";
 import type { GenderAudience } from "@/shared/schemas/catalog";
 import { toastActions } from "@/store/toast.store";
@@ -38,17 +37,6 @@ interface StorefrontShellProps {
 	activeGenderAudience?: GenderAudience | null;
 	bagCount?: number;
 }
-
-const DEPARTMENT_LINKS: Array<{
-	label: string;
-	genderAudience?: GenderAudience;
-}> = [
-	{ label: "All Pieces" },
-	{ label: "Women", genderAudience: "women" },
-	{ label: "Men", genderAudience: "men" },
-	{ label: "Unisex", genderAudience: "unisex" },
-	{ label: "Kids", genderAudience: "kids" },
-];
 
 export function StorefrontShell({
 	children,
@@ -157,7 +145,7 @@ export function StorefrontShell({
 						aria-label="Department navigation"
 						className="hidden md:flex items-center gap-7"
 					>
-						{DEPARTMENT_LINKS.map((item) => {
+						{STOREFRONT_DEPARTMENT_LINKS.map((item) => {
 							const isSelected = item.genderAudience
 								? activeGenderAudience === item.genderAudience
 								: !activeGenderAudience;
@@ -171,7 +159,7 @@ export function StorefrontShell({
 											: {}
 									}
 									className={cn(
-										"relative inline-flex h-16 items-center whitespace-nowrap px-0.5 text-[13px] tracking-[0.02em] transition-colors focus-visible:outline-none focus-visible:text-foreground",
+										"relative inline-flex h-16 items-center whitespace-nowrap px-0.5 text-[13px] tracking-[0.02em] transition-colors focus-visible:outline-none focus-visible:text-foreground uppercase",
 										isSelected
 											? "text-foreground font-medium border-b-[1.5px] border-foreground"
 											: "text-foreground/72 hover:text-foreground",
@@ -290,7 +278,7 @@ export function StorefrontShell({
 					<Suspense fallback={null}>
 						<LazyMobileNavSheet
 							open={mobileNavOpen}
-							departmentLinks={DEPARTMENT_LINKS}
+							departmentLinks={STOREFRONT_DEPARTMENT_LINKS}
 							isAuthenticated={mounted && isAuthenticated}
 							wishlistCount={wishlistCount}
 							user={sessionUser}
@@ -322,7 +310,7 @@ export function StorefrontShell({
 								Collection
 							</h2>
 							<ul className="space-y-2 text-xs text-foreground/80">
-								{DEPARTMENT_LINKS.slice(0, 4).map((item) => (
+								{STOREFRONT_DEPARTMENT_LINKS.slice(0, 4).map((item) => (
 									<li key={item.label}>
 										<Link
 											to="/products"

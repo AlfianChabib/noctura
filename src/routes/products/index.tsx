@@ -27,12 +27,15 @@ import { LoadMorePagination } from "@/components/LoadMorePagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getBaseUrl } from "@/lib/api-client";
-import { buildFashionImageUrl, buildFashionSrcSet } from "@/lib/imagekit";
+import {
+	getCatalogGridClass,
+	PLP_SKELETON_KEYS,
+	resolvePlpHeading,
+} from "@/lib/catalog/plp";
 import {
 	type ActiveFilterChip,
 	buildActiveFilterChips,
 	countActiveStorefrontFilters,
-	getGenderAudienceLabel,
 	storefrontProductsSearchParsers,
 	toStorefrontCatalogFilter,
 	validateStorefrontProductsSearch,
@@ -41,48 +44,15 @@ import {
 	catalogFacetsQueryOptions,
 	productsQueryOptions,
 } from "@/lib/queries/storefront-catalog";
+import { buildPlpHeadMetadata } from "@/lib/seo/storefront-seo";
 import type { GridDensity } from "@/lib/storeLogic";
 import { cn } from "@/lib/utils";
-import type { CatalogFilter } from "@/shared/schemas/catalog";
 
 const LazyFilterDrawerSheet = lazy(() =>
 	import("@/components/catalog/filter-drawer-sheet").then((mod) => ({
 		default: mod.FilterDrawerSheet,
 	})),
 );
-
-const PLP_SKELETON_KEYS = [
-	"sk-1",
-	"sk-2",
-	"sk-3",
-	"sk-4",
-	"sk-5",
-	"sk-6",
-] as const;
-
-function resolvePlpHeading(
-	filter: CatalogFilter,
-	categoryNameBySlug: ReadonlyMap<string, string>,
-	collectionNameBySlug: ReadonlyMap<string, string>,
-): string {
-	if (filter.collection) {
-		return collectionNameBySlug.get(filter.collection) ?? filter.collection;
-	}
-	if (filter.category) {
-		const categoryName =
-			categoryNameBySlug.get(filter.category) ?? filter.category;
-		return filter.genderAudience
-			? `${getGenderAudienceLabel(filter.genderAudience)}'s ${categoryName}`
-			: categoryName;
-	}
-	if (filter.genderAudience) {
-		return `${getGenderAudienceLabel(filter.genderAudience)}'s Collection`;
-	}
-	if (filter.search) {
-		return `Search: ${filter.search}`;
-	}
-	return "All Collections";
-}
 
 export const Route = createFileRoute("/products/")({
 	validateSearch: validateStorefrontProductsSearch,
@@ -106,132 +76,13 @@ export const Route = createFileRoute("/products/")({
 			filter: deps.filter,
 		};
 	},
-	head: ({ loaderData }) => {
-		const filter = loaderData?.filter ?? toStorefrontCatalogFilter({});
-		const facets = loaderData?.facetsData;
-		const categoryMap = new Map(
-			(facets?.categories ?? []).map((c) => [c.slug, c.name]),
-		);
-		const collectionMap = new Map(
-			(facets?.collections ?? []).map((c) => [c.slug, c.name]),
-		);
-
-		const heading = resolvePlpHeading(filter, categoryMap, collectionMap);
-		const total = loaderData?.productsData.pagination.total ?? 0;
-		const title = `${heading} | NOCTURA`;
-		const description = `Explore ${total > 0 ? `${total} ` : ""}architectural ${heading.toLowerCase()} pieces crafted by NOCTURA. Filter by size, colour, stock availability, and IDR price range.`;
-
-		const origin = getBaseUrl().replace(/\/+$/, "");
-		const canonicalParams = new URLSearchParams();
-		if (filter.category) canonicalParams.set("category", filter.category);
-		if (filter.collection) canonicalParams.set("collection", filter.collection);
-		if (filter.genderAudience) {
-			canonicalParams.set("genderAudience", filter.genderAudience);
-		}
-		const canonicalQuery = canonicalParams.toString();
-		const canonicalUrl = `${origin}/products${canonicalQuery ? `?${canonicalQuery}` : ""}`;
-
-		const firstVisualProduct = loaderData?.productsData.items.find((item) =>
-			Boolean(item.colors[0]?.primaryImageUrl ?? item.primaryImage?.url),
-		);
-		const leadImageRaw =
-			firstVisualProduct?.colors[0]?.primaryImageUrl ??
-			firstVisualProduct?.primaryImage?.url;
-		const ogImage = leadImageRaw
-			? buildFashionImageUrl(leadImageRaw, { width: 1200 })
-			: undefined;
-		const preloadHref = leadImageRaw
-			? buildFashionImageUrl(leadImageRaw, { width: 800 })
-			: "";
-		const preloadSrcSet = leadImageRaw
-			? buildFashionSrcSet(leadImageRaw, [400, 800, 1200])
-			: "";
-
-		const breadcrumbItems = [
-			{
-				"@type": "ListItem",
-				position: 1,
-				name: "Home",
-				item: origin,
-			},
-			{
-				"@type": "ListItem",
-				position: 2,
-				name: "Products",
-				item: `${origin}/products`,
-			},
-		];
-		if (filter.category || filter.collection || filter.genderAudience) {
-			breadcrumbItems.push({
-				"@type": "ListItem",
-				position: 3,
-				name: heading,
-				item: canonicalUrl,
-			});
-		}
-
-		const jsonLd = [
-			{
-				"@context": "https://schema.org",
-				"@type": "CollectionPage",
-				name: heading,
-				description,
-				url: canonicalUrl,
-			},
-			{
-				"@context": "https://schema.org",
-				"@type": "BreadcrumbList",
-				itemListElement: breadcrumbItems,
-			},
-		];
-
-		return {
-			meta: [
-				{ title },
-				{ name: "description", content: description },
-				{ property: "og:site_name", content: "NOCTURA" },
-				{ property: "og:title", content: title },
-				{ property: "og:description", content: description },
-				{ property: "og:url", content: canonicalUrl },
-				{ property: "og:type", content: "website" },
-				...(ogImage ? [{ property: "og:image", content: ogImage }] : []),
-				{
-					name: "twitter:card",
-					content: ogImage ? "summary_large_image" : "summary",
-				},
-				{ name: "twitter:title", content: title },
-				{ name: "twitter:description", content: description },
-				...(ogImage ? [{ name: "twitter:image", content: ogImage }] : []),
-			],
-			links: [
-				{ rel: "canonical", href: canonicalUrl },
-				...(preloadHref
-					? [
-							{
-								rel: "preload",
-								as: "image",
-								href: preloadHref,
-								...(preloadSrcSet
-									? {
-											imageSrcSet: preloadSrcSet,
-											imageSizes:
-												"(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
-										}
-									: {}),
-								fetchPriority: "high" as const,
-								referrerPolicy: "no-referrer" as const,
-							},
-						]
-					: []),
-			],
-			scripts: [
-				{
-					type: "application/ld+json",
-					children: JSON.stringify(jsonLd),
-				},
-			],
-		};
-	},
+	head: ({ loaderData }) =>
+		buildPlpHeadMetadata({
+			origin: getBaseUrl(),
+			filter: loaderData?.filter,
+			facetsData: loaderData?.facetsData,
+			productsData: loaderData?.productsData,
+		}),
 	component: ProductsListingPage,
 });
 
@@ -376,18 +227,10 @@ function ProductsListingPage() {
 		collectionNameBySlug,
 	);
 
-	const gridClass = useMemo(() => {
-		switch (gridDensity) {
-			case "2":
-				return "grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-14";
-			case "3":
-				return "grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-12 sm:gap-x-6 lg:gap-x-7 lg:gap-y-14";
-			case "4":
-				return "grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-3 gap-y-10 sm:gap-x-5 lg:gap-x-6 lg:gap-y-12";
-			case "minimal":
-				return "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-3 lg:gap-4";
-		}
-	}, [gridDensity]);
+	const gridClass = useMemo(
+		() => getCatalogGridClass(gridDensity),
+		[gridDensity],
+	);
 
 	const handlePageChange = (nextPage: number) => {
 		void setParams({ page: nextPage }, { history: "push" });

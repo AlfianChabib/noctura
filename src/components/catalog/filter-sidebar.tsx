@@ -11,6 +11,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import {
+	DEFAULT_FALLBACK_SIZES,
+	PRICE_STEP_IDR,
+	toggleStringValue,
+} from "@/lib/catalog/plp";
 import { formatIdr } from "@/lib/format";
 import {
 	countActiveStorefrontFilters,
@@ -24,9 +29,6 @@ import {
 } from "@/shared/schemas/catalog";
 import type { CatalogFacetsResponse } from "@/shared/types/catalog";
 
-const DEFAULT_FALLBACK_SIZES = ["XS", "S", "M", "L", "XL", "XXL"] as const;
-const PRICE_STEP_IDR = 50_000;
-
 export type StorefrontSearchUpdater = (
 	patch: Partial<StorefrontProductsSearchState>,
 	options?: { debounced?: boolean },
@@ -37,15 +39,6 @@ interface CatalogFilterPanelProps {
 	facets?: CatalogFacetsResponse;
 	onUpdateParams: StorefrontSearchUpdater;
 	onResetAll: () => void;
-}
-
-function toggleStringValue(list: readonly string[], target: string): string[] {
-	const targetLower = target.toLowerCase();
-	const exists = list.some((item) => item.toLowerCase() === targetLower);
-	if (exists) {
-		return list.filter((item) => item.toLowerCase() !== targetLower);
-	}
-	return [...list, target];
 }
 
 export function CatalogFilterPanel({

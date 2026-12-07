@@ -1,8 +1,9 @@
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { formatFieldErrors } from "@/lib/forms/validation";
 import { cn } from "@/lib/utils";
-import { formatFieldErrors, useFieldContext } from "./form-context";
+import { useFieldContext } from "./form-context";
 import type { SelectFieldOption } from "./select-field";
 
 export interface CheckboxGroupFieldProps {

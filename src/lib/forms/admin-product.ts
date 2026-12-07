@@ -1,10 +1,8 @@
 import { formOptions } from "@tanstack/react-form";
 import {
 	formatFieldErrors,
-	useAppForm,
 	validateWithZodSchema,
-	withForm,
-} from "@/components/form";
+} from "@/lib/forms/validation";
 import type { AdminProductDetail } from "@/lib/queries/admin-catalog";
 import {
 	type ProductAdminUpdateInput,
@@ -116,6 +114,3 @@ export const productFormOpts = formOptions({
 		onSubmit: ({ value }) => validateProductWithZod(value),
 	},
 });
-
-export const useProductAppForm = useAppForm;
-export const withProductForm = withForm;

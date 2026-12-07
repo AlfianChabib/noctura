@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Hono, type MiddlewareHandler } from "hono";
 import { testClient } from "hono/testing";
+import type { Role } from "@/lib/auth-access";
 import {
 	formatManifestTimestamp,
 	getShipmentStatusMeta,
-} from "@/components/orders/waybill-tracker";
-import type { Role } from "@/lib/auth-access";
+} from "@/lib/orders/tracking";
 import { orderKeys, orderTrackingQueryOptions } from "@/lib/queries/orders";
 import { app as mainApp } from "@/server/app";
 import {

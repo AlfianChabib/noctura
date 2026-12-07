@@ -4,10 +4,6 @@ import {
 	createColumnHelper,
 	flexRender,
 	type PaginationState,
-	rowPaginationFeature,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
 import {
@@ -23,11 +19,7 @@ import { debounce, useQueryStates } from "nuqs";
 import { useMemo, useState } from "react";
 import { AdminRefundLedgerRow } from "@/components/admin/admin-refund-ledger-row";
 import { QcInspectionDialog } from "@/components/admin/qc-inspection-dialog";
-import {
-	getRmaReasonCodeLabel,
-	getRmaRequestTypeLabel,
-	RmaStatusBadge,
-} from "@/components/orders/rma-status-badge";
+import { RmaStatusBadge } from "@/components/orders/rma-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +30,17 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import {
+	ADMIN_RETURNS_TAB_LABELS,
+	returnsTableSortingToApiSort,
+	sortToReturnsTableSorting,
+} from "@/lib/admin/returns";
+import { adminSortPaginateTableFeatures } from "@/lib/admin/table-helpers";
+import { formatDateTimeId } from "@/lib/format";
+import {
+	getRmaReasonCodeLabel,
+	getRmaRequestTypeLabel,
+} from "@/lib/orders/rma";
 import {
 	adminReturnsSearchParsers,
 	toAdminReturnsQuery,
@@ -50,53 +53,13 @@ import {
 import { cn } from "@/lib/utils";
 import {
 	ADMIN_RETURNS_TABS,
-	type AdminReturnsSortOption,
-	type AdminReturnsTab,
 	type RmaRequestDto,
 } from "@/shared/schemas/returns";
 
-const adminReturnsTableFeatures = tableFeatures({
-	rowSortingFeature,
-	rowPaginationFeature,
-});
-
 const columnHelper = createColumnHelper<
-	typeof adminReturnsTableFeatures,
+	typeof adminSortPaginateTableFeatures,
 	RmaRequestDto
 >();
-
-const ADMIN_RETURNS_TAB_LABELS: Record<AdminReturnsTab, string> = {
-	all: "Semua",
-	requested: "Menunggu Review CS",
-	approved: "Disetujui (Menunggu Paket)",
-	item_shipped_back: "Paket Tiba di Gudang",
-	qc_passed: "QC Lolos",
-	qc_failed: "QC Ditolak",
-	completed: "Selesai",
-};
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeStyle: "short",
-});
-
-function sortToTableSorting(sort: AdminReturnsSortOption): SortingState {
-	switch (sort) {
-		case "created_asc":
-			return [{ id: "createdAt", desc: false }];
-		case "updated_desc":
-			return [{ id: "updatedAt", desc: true }];
-		default:
-			return [{ id: "createdAt", desc: true }];
-	}
-}
-
-function tableSortingToApiSort(sorting: SortingState): AdminReturnsSortOption {
-	const first = sorting[0];
-	if (!first) return "created_desc";
-	if (first.id === "updatedAt") return "updated_desc";
-	return first.desc ? "created_desc" : "created_asc";
-}
 
 export const Route = createFileRoute("/_admin/admin/returns/")({
 	validateSearch: validateAdminReturnsSearch,
@@ -148,7 +111,7 @@ function AdminReturnsAndRefundsPage() {
 	};
 
 	const sortingState = useMemo(
-		() => sortToTableSorting(filter.sort ?? "created_desc"),
+		() => sortToReturnsTableSorting(filter.sort ?? "created_desc"),
 		[filter.sort],
 	);
 
@@ -255,7 +218,7 @@ function AdminReturnsAndRefundsPage() {
 					enableSorting: true,
 					cell: ({ row }) => (
 						<span className="font-mono tabular-nums text-[11px] text-muted-foreground whitespace-nowrap">
-							{DATE_TIME_FORMATTER.format(new Date(row.original.createdAt))}
+							{formatDateTimeId(row.original.createdAt)}
 						</span>
 					),
 				}),
@@ -298,7 +261,7 @@ function AdminReturnsAndRefundsPage() {
 	);
 
 	const table = useTable({
-		features: adminReturnsTableFeatures,
+		features: adminSortPaginateTableFeatures,
 		data,
 		columns,
 		getRowId: (row) => row.id,
@@ -314,7 +277,7 @@ function AdminReturnsAndRefundsPage() {
 			const nextSorting =
 				typeof updater === "function" ? updater(sortingState) : updater;
 			void setParams({
-				sort: tableSortingToApiSort(nextSorting),
+				sort: returnsTableSortingToApiSort(nextSorting),
 				page: 1,
 			});
 		},

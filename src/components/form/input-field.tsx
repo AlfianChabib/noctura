@@ -1,8 +1,9 @@
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
+import { formatFieldErrors } from "@/lib/forms/validation";
 import { cn } from "@/lib/utils";
 import { FormFieldShell } from "./field-shell";
-import { formatFieldErrors, useFieldContext } from "./form-context";
+import { useFieldContext } from "./form-context";
 
 export interface InputFieldProps {
 	label: string;

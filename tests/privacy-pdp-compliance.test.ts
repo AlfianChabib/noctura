@@ -4,14 +4,14 @@ import test from "node:test";
 import { eq } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { testClient } from "hono/testing";
+import { db } from "@/db";
+import { dataSubjectRequests, userConsents, users } from "@/db/schema/auth";
+import type { Role } from "@/lib/auth-access";
 import {
 	buildCheckoutPayload,
 	createDefaultCheckoutFormValues,
 	validateCheckoutWithZod,
-} from "@/components/checkout/checkout-form-config";
-import { db } from "@/db";
-import { dataSubjectRequests, userConsents, users } from "@/db/schema/auth";
-import type { Role } from "@/lib/auth-access";
+} from "@/lib/forms/checkout";
 import { app as mainApp } from "@/server/app";
 import {
 	calculateCalendarDeadline72h,

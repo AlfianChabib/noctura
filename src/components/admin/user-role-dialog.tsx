@@ -1,8 +1,7 @@
-import { formOptions } from "@tanstack/react-form";
 import { AnimatePresence } from "framer-motion";
 import { AlertCircle, Shield, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { useAppForm, validateWithZodSchema } from "@/components/form";
+import { useAppForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +10,8 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { ROLE_OPTIONS, userRoleFormOpts } from "@/lib/forms/admin-operations";
+import { validateWithZodSchema } from "@/lib/forms/validation";
 import { useSetUserRoleMutation } from "@/lib/queries/admin-users";
 import {
 	type AdminUserRowDto,
@@ -26,49 +27,6 @@ export interface UserRoleDialogProps {
 	user: AdminUserRowDto | null;
 	currentAdminId: string;
 }
-
-const ROLE_OPTIONS: ReadonlyArray<{
-	value: RbacRoleValue;
-	label: string;
-	privileges: string;
-}> = [
-	{
-		value: "customer",
-		label: "Customer (customer)",
-		privileges:
-			"Belanja storefront, kelola profil/alamat, riwayat pesanan, pengajuan retur, dan pusat privasi.",
-	},
-	{
-		value: "warehouse_staff",
-		label: "Warehouse Staff (warehouse_staff)",
-		privileges:
-			"Akses pemrosesan pengemasan pesanan, cetak slip, input resi AWB, penyesuaian stok, dan QC gudang.",
-	},
-	{
-		value: "cs_staff",
-		label: "Customer Service (cs_staff)",
-		privileges:
-			"Meninjau tiket RMA retur/tukar ukuran, membaca antrean DSR UU PDP, dan memproses ekspor portabilitas.",
-	},
-	{
-		value: "merchandiser",
-		label: "Merchandiser (merchandiser)",
-		privileges:
-			"Mengelola katalog produk, varian SKU, harga, panduan ukuran, koleksi, dan promosi.",
-	},
-	{
-		value: "admin",
-		label: "Super Admin (admin)",
-		privileges:
-			"Akses penuh seluruh operasional, manajemen pengguna & RBAC, impersonasi, refund, dan pseudonimisasi UU PDP.",
-	},
-];
-
-const userRoleFormOpts = formOptions({
-	defaultValues: {
-		role: "customer" as RbacRoleValue,
-	},
-});
 
 function UserRoleForm({
 	user,

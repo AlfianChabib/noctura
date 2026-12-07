@@ -12,9 +12,6 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { StorefrontShell } from "@/components/catalog/storefront-shell";
 import {
-	buildLoginRedirectHref,
-	getUserDisplayName,
-	getUserInitials,
 	StorefrontAuthControl,
 	type StorefrontAuthControlProps,
 } from "@/components/catalog/storefront-user-menu";
@@ -24,6 +21,11 @@ import {
 	getRoleNavigationConfig,
 	normalizeUserRole,
 } from "@/lib/role-navigation";
+import {
+	buildLoginRedirectHref,
+	getUserDisplayName,
+	getUserInitials,
+} from "@/lib/user-display";
 
 async function renderAuthControlWithRouter(
 	props: StorefrontAuthControlProps,

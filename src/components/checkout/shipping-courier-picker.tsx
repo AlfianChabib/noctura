@@ -7,11 +7,14 @@ import {
 	Truck,
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { FormFieldShell } from "@/components/form";
+import { FormFieldShell, withForm } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { formatIdr } from "@/lib/format";
+import { getCourierVisual, rateIdentity } from "@/lib/checkout/shipping-ui";
+import { formatIdr, formatWeightKg } from "@/lib/format";
+import { checkoutFormOpts } from "@/lib/forms/checkout";
+import { formatFieldErrors } from "@/lib/forms/validation";
 import { useShippingQuoteMutation } from "@/lib/queries/shipping";
 import { cn } from "@/lib/utils";
 import type {
@@ -19,75 +22,8 @@ import type {
 	ShippingQuoteResponse,
 	ShippingRateOption,
 } from "@/shared/schemas/shipping";
-import {
-	checkoutFormOpts,
-	formatFieldErrors,
-	withCheckoutForm,
-} from "./checkout-form-config";
 
-interface CourierBrandVisual {
-	shortCode: string;
-	displayName: string;
-	accentClass: string;
-}
-
-const COURIER_BRAND_META: Record<string, CourierBrandVisual> = {
-	jne: {
-		shortCode: "JNE",
-		displayName: "JNE Express",
-		accentClass:
-			"border-blue-600/35 bg-blue-600/10 text-blue-700 dark:text-blue-300",
-	},
-	jnt: {
-		shortCode: "J&T",
-		displayName: "J&T Express",
-		accentClass:
-			"border-red-600/35 bg-red-600/10 text-red-700 dark:text-red-300",
-	},
-	sicepat: {
-		shortCode: "SiCepat",
-		displayName: "SiCepat Ekspres",
-		accentClass:
-			"border-rose-600/35 bg-rose-600/10 text-rose-700 dark:text-rose-300",
-	},
-	lion: {
-		shortCode: "LION",
-		displayName: "Lion Parcel",
-		accentClass:
-			"border-amber-600/35 bg-amber-600/10 text-amber-800 dark:text-amber-300",
-	},
-	pos: {
-		shortCode: "POS",
-		displayName: "POS Indonesia",
-		accentClass:
-			"border-orange-600/35 bg-orange-600/10 text-orange-800 dark:text-orange-300",
-	},
-};
-
-function getCourierVisual(
-	courierCode: string,
-	fallbackName: string,
-): CourierBrandVisual {
-	const key = courierCode.trim().toLowerCase();
-	return (
-		COURIER_BRAND_META[key] ?? {
-			shortCode: courierCode.toUpperCase(),
-			displayName: fallbackName || courierCode.toUpperCase(),
-			accentClass: "border-border bg-secondary text-foreground",
-		}
-	);
-}
-
-function formatWeightKg(grams: number): string {
-	const kg = grams / 1000;
-	return `${grams.toLocaleString("id-ID")} g (${kg.toFixed(kg >= 1 ? 1 : 2)} kg)`;
-}
-
-function rateIdentity(courierCode: string, courierService: string): string {
-	return `${courierCode.trim().toLowerCase()}::${courierService.trim().toUpperCase()}`;
-}
-
-export const ShippingCourierPicker = withCheckoutForm({
+export const ShippingCourierPicker = withForm({
 	...checkoutFormOpts,
 	props: {
 		destinationSubdistrictId: 0,
