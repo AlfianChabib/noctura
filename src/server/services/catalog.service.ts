@@ -42,6 +42,7 @@ import type {
 	ProductListResponse,
 } from "@/shared/types/catalog";
 import { aggregateVariantsAndMedia } from "@/shared/utils/catalog-aggregation";
+import { compareSizeLabels } from "@/shared/utils/size-sort";
 import { computeAvailableStock } from "@/shared/utils/stock";
 import {
 	buildProductSearchPredicate,
@@ -891,7 +892,6 @@ export function createCatalogService(
 				database
 					.select({
 						sizeLabel: productVariants.sizeLabel,
-						sizeSortOrder: sql<number>`MIN(${productVariants.sizeSortOrder})`,
 						productCount: sql<number>`COUNT(DISTINCT ${products.id})`,
 					})
 					.from(productVariants)
@@ -903,10 +903,7 @@ export function createCatalogService(
 						),
 					)
 					.groupBy(productVariants.sizeLabel)
-					.orderBy(
-						sql`MIN(${productVariants.sizeSortOrder}) ASC`,
-						asc(productVariants.sizeLabel),
-					),
+					.orderBy(asc(productVariants.sizeLabel)),
 				database
 					.select({
 						colorName: productVariants.colorName,
@@ -1018,12 +1015,16 @@ export function createCatalogService(
 			const minPriceIdr = Number(priceBoundRows[0]?.minPriceIdr ?? 0);
 			const maxPriceIdr = Number(priceBoundRows[0]?.maxPriceIdr ?? 0);
 
-			return {
-				sizes: sizeRows.map((row) => ({
+			const sortedSizes = [...sizeRows]
+				.sort((a, b) => compareSizeLabels(a.sizeLabel, b.sizeLabel))
+				.map((row, index) => ({
 					sizeLabel: row.sizeLabel,
-					sizeSortOrder: Number(row.sizeSortOrder),
+					sizeSortOrder: index,
 					productCount: Number(row.productCount),
-				})),
+				}));
+
+			return {
+				sizes: sortedSizes,
 				colors: colorRows.map((row) => ({
 					colorName: row.colorName,
 					colorHex: row.colorHex,
