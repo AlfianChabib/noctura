@@ -51,9 +51,7 @@ const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("id-ID", {
 
 export const Route = createFileRoute("/_admin/admin/returns/$id")({
 	loader: async ({ context, params }) => {
-		await context.queryClient.ensureQueryData(
-			adminReturnDetailQueryOptions(params.id),
-		);
+		await context.queryClient.query(adminReturnDetailQueryOptions(params.id));
 	},
 	component: AdminReturnDetailPage,
 });

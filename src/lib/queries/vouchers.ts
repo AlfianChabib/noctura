@@ -29,7 +29,7 @@ export async function validateVoucherApi(
 	input: VoucherValidateInput,
 	options?: ValidateVoucherApiOptions,
 ): Promise<VoucherValidateResponse> {
-	const res = await api.vouchers.validate.$post(
+	const res = await api.vouchers.validations.$post(
 		{ json: input },
 		options?.signal ? { init: { signal: options.signal } } : undefined,
 	);

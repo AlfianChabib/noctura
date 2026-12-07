@@ -167,9 +167,7 @@ export const Route = createFileRoute("/_admin/admin/privacy/")({
 	validateSearch: validateAdminPrivacySearch,
 	loaderDeps: ({ search }) => ({ filter: toAdminPrivacyQuery(search) }),
 	loader: async ({ context, deps }) => {
-		await context.queryClient.ensureQueryData(
-			adminDsrQueueQueryOptions(deps.filter),
-		);
+		await context.queryClient.query(adminDsrQueueQueryOptions(deps.filter));
 	},
 	component: AdminPrivacyDsrConsolePage,
 });

@@ -84,7 +84,7 @@ export function createCatalogRoute({
 			},
 		)
 		.get(
-			"/admin/products/check-sku",
+			"/admin/products/sku-availability",
 			merchandiserMiddleware,
 			zodValidator("query", skuAvailabilityQuerySchema),
 			async (c) => {

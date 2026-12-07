@@ -102,9 +102,7 @@ export const Route = createFileRoute("/_admin/admin/returns/")({
 	validateSearch: validateAdminReturnsSearch,
 	loaderDeps: ({ search }) => ({ filter: toAdminReturnsQuery(search) }),
 	loader: async ({ context, deps }) => {
-		await context.queryClient.ensureQueryData(
-			adminReturnsQueryOptions(deps.filter),
-		);
+		await context.queryClient.query(adminReturnsQueryOptions(deps.filter));
 	},
 	component: AdminReturnsAndRefundsPage,
 });

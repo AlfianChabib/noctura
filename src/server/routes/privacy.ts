@@ -69,7 +69,7 @@ export function createPrivacyRoute({
 			},
 		)
 		.post(
-			"/privacy/export",
+			"/privacy/exports",
 			authMiddleware,
 			zodValidator("json", portabilityExportInputSchema),
 			async (c) => {

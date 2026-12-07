@@ -21,7 +21,7 @@ export function createVoucherRoute({
 	),
 }: VoucherRouteOptions = {}) {
 	return new Hono<AuthEnv>().post(
-		"/validate",
+		"/validations",
 		authMiddleware,
 		rateLimitMiddleware,
 		zodValidator("json", voucherValidateInputSchema),

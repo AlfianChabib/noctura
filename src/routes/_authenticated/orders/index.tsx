@@ -47,9 +47,7 @@ export const Route = createFileRoute("/_authenticated/orders/")({
 		filter: toOrdersListFilter(search),
 	}),
 	loader: async ({ context, deps }) => {
-		await context.queryClient.ensureQueryData(
-			ordersListQueryOptions(deps.filter),
-		);
+		await context.queryClient.query(ordersListQueryOptions(deps.filter));
 	},
 	component: OrdersHistoryPage,
 });

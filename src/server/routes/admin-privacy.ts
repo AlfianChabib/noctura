@@ -42,7 +42,7 @@ export function createAdminPrivacyRoute({
 			},
 		)
 		.post(
-			"/admin/privacy/dsr/:id/anonymize",
+			"/admin/privacy/dsr/:id/anonymizations",
 			adminAuthMiddleware,
 			zodValidator("param", dsrIdParamsSchema),
 			zodValidator("json", executeAnonymizationInputSchema),

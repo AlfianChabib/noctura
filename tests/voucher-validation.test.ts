@@ -208,10 +208,10 @@ test("TASK-303: Hono app enforces auth on /api/vouchers/validate and exposes typ
 	});
 	assert.equal(unauthRes.status, 401);
 
-	assert.equal(typeof api.vouchers.validate.$post, "function");
+	assert.equal(typeof api.vouchers.validations.$post, "function");
 
 	const typedClient = testClient<AppType>(app);
-	assert.equal(typeof typedClient.api.vouchers.validate.$post, "function");
+	assert.equal(typeof typedClient.api.vouchers.validations.$post, "function");
 });
 
 test("TASK-303: End-to-end voucher business validation, quota guards, concurrency, and immutable order snapshots", async () => {

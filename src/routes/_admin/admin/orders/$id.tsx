@@ -50,9 +50,7 @@ function formatTimestamp(iso: string | null | undefined): string | null {
 
 export const Route = createFileRoute("/_admin/admin/orders/$id")({
 	loader: async ({ context, params }) => {
-		await context.queryClient.ensureQueryData(
-			adminOrderDetailQueryOptions(params.id),
-		);
+		await context.queryClient.query(adminOrderDetailQueryOptions(params.id));
 	},
 	component: AdminOrderFulfillmentDetailPage,
 });

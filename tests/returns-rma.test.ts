@@ -861,7 +861,7 @@ test("TASK-403: full size_exchange lifecycle (submit -> CS soft-reserve -> ship-
 	// RBAC: customer & warehouse cannot review
 	const custReviewRes = await customerApp.client.admin.returns[
 		":id"
-	].review.$patch({
+	].reviews.$patch({
 		param: { id: created.id },
 		json: { action: "approve" },
 	});
@@ -869,14 +869,14 @@ test("TASK-403: full size_exchange lifecycle (submit -> CS soft-reserve -> ship-
 
 	const whReviewRes = await warehouseApp.client.admin.returns[
 		":id"
-	].review.$patch({
+	].reviews.$patch({
 		param: { id: created.id },
 		json: { action: "approve" },
 	});
 	assert.equal(whReviewRes.status, 403);
 
 	// 2. CS approves -> soft-reserves Size L (reservedQuantity: 1 -> 2)
-	const approveRes = await csApp.client.admin.returns[":id"].review.$patch({
+	const approveRes = await csApp.client.admin.returns[":id"].reviews.$patch({
 		param: { id: created.id },
 		json: { action: "approve", notes: "Hangtag valid, stok tersedia." },
 	});
@@ -888,9 +888,7 @@ test("TASK-403: full size_exchange lifecycle (submit -> CS soft-reserve -> ship-
 	assert.match(stockMovementLogs[0]?.notes ?? "", /RMA soft-reserve/);
 
 	// 3. Customer submits ship-back AWB
-	const shipBackRes = await customerApp.client.returns[":id"][
-		"ship-back"
-	].$patch({
+	const shipBackRes = await customerApp.client.returns[":id"].shipment.$patch({
 		param: { id: created.id },
 		json: {
 			returnCourier: "jne",
@@ -905,14 +903,14 @@ test("TASK-403: full size_exchange lifecycle (submit -> CS soft-reserve -> ship-
 	assert.equal(afterShipBack.returnRequest.returnAwb, "JNERETUR001");
 
 	// RBAC: cs_staff cannot run warehouse QC
-	const csQcRes = await csApp.client.admin.returns[":id"].qc.$patch({
+	const csQcRes = await csApp.client.admin.returns[":id"]["qc-inspections"].$patch({
 		param: { id: created.id },
 		json: { qcResult: "qc_passed", restockReturnedItem: true },
 	});
 	assert.equal(csQcRes.status, 403);
 
 	// 4. Warehouse QC passed -> restock Size M (+1), commit Size L (stock 3->2, reserved 2->1), create exchange_outbound shipment
-	const qcRes = await warehouseApp.client.admin.returns[":id"].qc.$patch({
+	const qcRes = await warehouseApp.client.admin.returns[":id"]["qc-inspections"].$patch({
 		param: { id: created.id },
 		json: {
 			qcResult: "qc_passed",
@@ -991,7 +989,7 @@ test("TASK-403: CS approval offers refund switch when stock depleted after submi
 	assert.ok(variantL);
 	variantL.reservedQuantity = variantL.stockQuantity;
 
-	const approveRes = await csApp.client.admin.returns[":id"].review.$patch({
+	const approveRes = await csApp.client.admin.returns[":id"].reviews.$patch({
 		param: { id: created.id },
 		json: { action: "approve" },
 	});
@@ -1003,9 +1001,7 @@ test("TASK-403: CS approval offers refund switch when stock depleted after submi
 	assert.equal(approveErr.error.details?.offerRefundSwitch, true);
 
 	// Customer switches request to refund
-	const switchRes = await customerApp.client.returns[":id"][
-		"switch-to-refund"
-	].$patch({
+	const switchRes = await customerApp.client.returns[":id"].resolution.$patch({
 		param: { id: created.id },
 	});
 	assert.equal(switchRes.status, 200);
@@ -1052,7 +1048,7 @@ test("TASK-403: qc_failed releases soft-reserved stock and admin role can execut
 
 	assert.equal(
 		(
-			await adminApp.client.admin.returns[":id"].review.$patch({
+			await adminApp.client.admin.returns[":id"].reviews.$patch({
 				param: { id: created.id },
 				json: { action: "approve" },
 			})
@@ -1066,7 +1062,7 @@ test("TASK-403: qc_failed releases soft-reserved stock and admin role can execut
 
 	assert.equal(
 		(
-			await customerApp.client.returns[":id"]["ship-back"].$patch({
+			await customerApp.client.returns[":id"].shipment.$patch({
 				param: { id: created.id },
 				json: { returnCourier: "jnt", returnAwb: "JNT888111" },
 			})
@@ -1074,7 +1070,7 @@ test("TASK-403: qc_failed releases soft-reserved stock and admin role can execut
 		200,
 	);
 
-	const qcFailRes = await adminApp.client.admin.returns[":id"].qc.$patch({
+	const qcFailRes = await adminApp.client.admin.returns[":id"]["qc-inspections"].$patch({
 		param: { id: created.id },
 		json: {
 			qcResult: "qc_failed",

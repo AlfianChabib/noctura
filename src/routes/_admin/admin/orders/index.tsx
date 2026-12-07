@@ -126,9 +126,7 @@ export const Route = createFileRoute("/_admin/admin/orders/")({
 	validateSearch: validateAdminOrdersSearch,
 	loaderDeps: ({ search }) => ({ filter: toAdminOrdersFilter(search) }),
 	loader: async ({ context, deps }) => {
-		await context.queryClient.ensureQueryData(
-			adminOrdersQueryOptions(deps.filter),
-		);
+		await context.queryClient.query(adminOrdersQueryOptions(deps.filter));
 	},
 	component: AdminOrdersPage,
 });

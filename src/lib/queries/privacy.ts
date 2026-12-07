@@ -166,7 +166,7 @@ export function useExportPortabilityMutation() {
 		mutationFn: async (
 			payload: PortabilityExportInput,
 		): Promise<PortabilityExportResponse> => {
-			const res = await api.privacy.export.$post({
+			const res = await api.privacy.exports.$post({
 				json: payload,
 			});
 			if (!res.ok) {
@@ -321,7 +321,7 @@ export function useAnonymizeByDsrMutation() {
 			dsrId: string;
 			payload?: ExecuteAnonymizationInput;
 		}): Promise<AnonymizeAccountResponse> => {
-			const res = await api.admin.privacy.dsr[":id"].anonymize.$post({
+			const res = await api.admin.privacy.dsr[":id"].anonymizations.$post({
 				param: { id: dsrId },
 				json: payload,
 			});

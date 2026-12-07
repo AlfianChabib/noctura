@@ -172,9 +172,7 @@ export const Route = createFileRoute("/_admin/admin/users/")({
 	validateSearch: validateAdminUsersSearch,
 	loaderDeps: ({ search }) => ({ filter: toAdminUsersQuery(search) }),
 	loader: async ({ context, deps }) => {
-		await context.queryClient.ensureQueryData(
-			adminUsersQueryOptions(deps.filter),
-		);
+		await context.queryClient.query(adminUsersQueryOptions(deps.filter));
 	},
 	component: AdminUsersManagementPage,
 });

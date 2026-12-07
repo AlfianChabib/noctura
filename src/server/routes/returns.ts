@@ -67,7 +67,7 @@ export function createReturnsRoute({
 			},
 		)
 		.patch(
-			"/returns/:id/ship-back",
+			"/returns/:id/shipment",
 			customerAuthMiddleware,
 			zodValidator("param", returnIdParamsSchema),
 			zodValidator("json", shipBackRmaSchema),
@@ -83,7 +83,7 @@ export function createReturnsRoute({
 			},
 		)
 		.patch(
-			"/returns/:id/switch-to-refund",
+			"/returns/:id/resolution",
 			customerAuthMiddleware,
 			zodValidator("param", returnIdParamsSchema),
 			async (c) => {
@@ -117,7 +117,7 @@ export function createReturnsRoute({
 			},
 		)
 		.patch(
-			"/admin/returns/:id/review",
+			"/admin/returns/:id/reviews",
 			csReviewAuthMiddleware,
 			zodValidator("param", returnIdParamsSchema),
 			zodValidator("json", reviewRmaRequestSchema),
@@ -133,7 +133,7 @@ export function createReturnsRoute({
 			},
 		)
 		.patch(
-			"/admin/returns/:id/qc",
+			"/admin/returns/:id/qc-inspections",
 			qcAuthMiddleware,
 			zodValidator("param", returnIdParamsSchema),
 			zodValidator("json", qcRmaInspectionSchema),

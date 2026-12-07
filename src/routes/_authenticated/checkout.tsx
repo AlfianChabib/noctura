@@ -70,8 +70,8 @@ import { toastActions } from "@/store/toast.store";
 export const Route = createFileRoute("/_authenticated/checkout")({
 	loader: async ({ context }) => {
 		await Promise.all([
-			context.queryClient.ensureQueryData(cartQueryOptions()),
-			context.queryClient.ensureQueryData(addressesQueryOptions()),
+			context.queryClient.query(cartQueryOptions()),
+			context.queryClient.query(addressesQueryOptions()),
 		]);
 	},
 	component: CheckoutPage,

@@ -83,11 +83,11 @@ export function buildHomeHeadMetadata(origin: string) {
 export const Route = createFileRoute("/")({
 	loader: async ({ context }) => {
 		const [productsData, facetsData] = await Promise.all([
-			context.queryClient.ensureQueryData({
+			context.queryClient.query({
 				...productsQueryOptions(HOME_FEATURED_FILTER),
 				staleTime: 60_000,
 			}),
-			context.queryClient.ensureQueryData({
+			context.queryClient.query({
 				...catalogFacetsQueryOptions(),
 				staleTime: 60_000,
 			}),

@@ -588,7 +588,7 @@ test("TASK-405: Consent ledger, DSR 72h queue, duplicate guard, withdraw_consent
 	assert.equal(overviewBody.dsrRequests.length, 2);
 
 	// 6. Export encrypted JSON portability bundle
-	const exportRes = await client.privacy.export.$post({
+	const exportRes = await client.privacy.exports.$post({
 		json: { passphrase: "UserPassphrase!2026" },
 	});
 	assert.equal(exportRes.status, 200);

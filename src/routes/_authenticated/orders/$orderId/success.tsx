@@ -37,9 +37,7 @@ export const Route = createFileRoute("/_authenticated/orders/$orderId/success")(
 					: undefined,
 		}),
 		loader: async ({ context, params }) => {
-			await context.queryClient.ensureQueryData(
-				orderDetailQueryOptions(params.orderId),
-			);
+			await context.queryClient.query(orderDetailQueryOptions(params.orderId));
 		},
 		component: OrderSuccessPage,
 	},

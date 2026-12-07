@@ -31,9 +31,7 @@ import { evaluateReturnWindow } from "@/shared/schemas/orders";
 
 export const Route = createFileRoute("/_authenticated/orders/$id/")({
 	loader: async ({ context, params }) => {
-		await context.queryClient.ensureQueryData(
-			orderDetailQueryOptions(params.id),
-		);
+		await context.queryClient.query(orderDetailQueryOptions(params.id));
 	},
 	component: OrderDetailAndInvoicePage,
 });

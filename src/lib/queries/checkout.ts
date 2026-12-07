@@ -123,7 +123,7 @@ export function useCheckoutMutation() {
 export async function retryOrderPaymentApi(
 	orderId: string,
 ): Promise<RetryPaymentResponse> {
-	const res = await api.orders[":id"]["retry-payment"].$post({
+	const res = await api.orders[":id"].payments.$post({
 		param: { id: orderId },
 	});
 

@@ -36,8 +36,8 @@ import {
 export const Route = createFileRoute("/_authenticated/orders/$id/return")({
 	loader: async ({ context, params }) => {
 		await Promise.all([
-			context.queryClient.ensureQueryData(orderDetailQueryOptions(params.id)),
-			context.queryClient.ensureQueryData(orderReturnsQueryOptions(params.id)),
+			context.queryClient.query(orderDetailQueryOptions(params.id)),
+			context.queryClient.query(orderReturnsQueryOptions(params.id)),
 		]);
 	},
 	component: OrderReturnPage,

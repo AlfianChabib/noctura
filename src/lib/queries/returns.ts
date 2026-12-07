@@ -139,7 +139,7 @@ export function useShipBackRmaMutation(orderId: string) {
 			returnId: string;
 			payload: ShipBackRmaInput;
 		}): Promise<RmaActionResponse> => {
-			const res = await api.returns[":id"]["ship-back"].$patch({
+			const res = await api.returns[":id"].shipment.$patch({
 				param: { id: params.returnId },
 				json: params.payload,
 			});
@@ -167,7 +167,7 @@ export function useSwitchRmaToRefundMutation(orderId: string) {
 
 	return useMutation({
 		mutationFn: async (returnId: string): Promise<RmaActionResponse> => {
-			const res = await api.returns[":id"]["switch-to-refund"].$patch({
+			const res = await api.returns[":id"].resolution.$patch({
 				param: { id: returnId },
 			});
 			if (!res.ok) {

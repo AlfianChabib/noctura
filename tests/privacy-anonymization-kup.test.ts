@@ -548,7 +548,7 @@ test("TASK-406: adminPrivacyRoute executes controlled anonymization, preserves o
 	assert.equal(updateAccessBody.request.status, "in_progress");
 
 	// 3. Execute anonymization via DSR ticket
-	const anonRes = await client.admin.privacy.dsr[":id"].anonymize.$post({
+	const anonRes = await client.admin.privacy.dsr[":id"].anonymizations.$post({
 		param: { id: dsrId },
 		json: { resolutionNotes: "Terverifikasi oleh DPO" },
 	});

@@ -151,9 +151,7 @@ export const Route = createFileRoute("/_admin/admin/inventory/")({
 	validateSearch: validateAdminInventorySearch,
 	loaderDeps: ({ search }) => ({ filter: toAdminInventoryFilter(search) }),
 	loader: async ({ context, deps }) => {
-		await context.queryClient.ensureQueryData(
-			adminInventoryQueryOptions(deps.filter),
-		);
+		await context.queryClient.query(adminInventoryQueryOptions(deps.filter));
 	},
 	component: AdminInventoryPage,
 });

@@ -54,7 +54,7 @@ import { toastActions } from "@/store/toast.store";
 
 export const Route = createFileRoute("/_authenticated/privacy")({
 	loader: async ({ context }) => {
-		await context.queryClient.ensureQueryData(privacyOverviewQueryOptions());
+		await context.queryClient.query(privacyOverviewQueryOptions());
 	},
 	component: PrivacyCenterPage,
 });

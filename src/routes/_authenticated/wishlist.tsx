@@ -7,7 +7,7 @@ import { wishlistQueryOptions } from "@/lib/queries/wishlist";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
 	loader: async ({ context }) => {
-		await context.queryClient.ensureQueryData(wishlistQueryOptions());
+		await context.queryClient.query(wishlistQueryOptions());
 	},
 	component: WishlistPage,
 });

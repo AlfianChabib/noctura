@@ -58,7 +58,7 @@ export function createRefundsRoute({
 			},
 		)
 		.patch(
-			"/admin/refunds/:id/confirm",
+			"/admin/refunds/:id",
 			adminAuthMiddleware,
 			zodValidator("param", refundIdParamsSchema),
 			zodValidator("json", confirmManualRefundSchema),

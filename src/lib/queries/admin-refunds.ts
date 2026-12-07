@@ -150,7 +150,7 @@ export function useReviewRmaMutation() {
 			returnId: string;
 			payload: ReviewRmaRequestInput;
 		}): Promise<RmaActionResponse> => {
-			const res = await api.admin.returns[":id"].review.$patch({
+			const res = await api.admin.returns[":id"].reviews.$patch({
 				param: { id: params.returnId },
 				json: params.payload,
 			});
@@ -175,7 +175,7 @@ export function useCompleteQcMutation() {
 			returnId: string;
 			payload: QcRmaInspectionInput;
 		}): Promise<RmaActionResponse> => {
-			const res = await api.admin.returns[":id"].qc.$patch({
+			const res = await api.admin.returns[":id"]["qc-inspections"].$patch({
 				param: { id: params.returnId },
 				json: params.payload,
 			});
@@ -233,7 +233,7 @@ export function useConfirmManualRefundMutation() {
 			refundId: string;
 			payload: ConfirmManualRefundInput;
 		}): Promise<RefundActionResponse> => {
-			const res = await api.admin.refunds[":id"].confirm.$patch({
+			const res = await api.admin.refunds[":id"].$patch({
 				param: { id: params.refundId },
 				json: params.payload,
 			});

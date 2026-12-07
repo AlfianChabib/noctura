@@ -125,7 +125,7 @@ export async function checkVariantSkuAvailability(
 	sku: string,
 	excludeProductId?: string,
 ): Promise<{ sku: string; available: boolean }> {
-	const res = await api.admin.products["check-sku"].$get({
+	const res = await api.admin.products["sku-availability"].$get({
 		query: {
 			sku,
 			...(excludeProductId ? { excludeProductId } : {}),

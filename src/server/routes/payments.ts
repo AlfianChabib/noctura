@@ -21,7 +21,7 @@ export function createPaymentsRoute({
 	),
 }: PaymentsRouteOptions = {}) {
 	return new Hono<AuthEnv>().post(
-		"/orders/:id/retry-payment",
+		"/orders/:id/payments",
 		authMiddleware,
 		rateLimitMiddleware,
 		zodValidator("param", retryPaymentParamsSchema),
