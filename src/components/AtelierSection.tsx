@@ -10,15 +10,15 @@ interface AtelierSectionProps {
 
 export const AtelierSection: React.FC<AtelierSectionProps> = ({
 	onOpenDesignSystem,
-	ctaLabel = "Open Design System Specification",
+	ctaLabel = "Browse All Garments",
 }) => {
 	const [imgFailed, setImgFailed] = useState(false);
 
-	const newLocal =
+	const eyebrowClassName =
 		"text-xs font-medium tracking-[0.1em] uppercase text-muted-foreground";
 	return (
 		<section
-			aria-label="Material Study and Architecture"
+			aria-label="Noctura Craftsmanship and Storefront Advantages"
 			className="cv-auto-section border-t border-border bg-background"
 		>
 			<div className="mx-auto grid max-w-360 grid-cols-1 lg:grid-cols-12 items-stretch">
@@ -37,50 +37,51 @@ export const AtelierSection: React.FC<AtelierSectionProps> = ({
 						/>
 					) : (
 						<div className="flex h-full min-h-85 items-center justify-center bg-secondary text-xs text-muted-foreground">
-							Atelier Material Study
+							Noctura Atelier Tailoring
 						</div>
 					)}
 				</div>
 
 				<div className="lg:col-span-6 flex flex-col justify-center px-4 py-14 sm:px-8 lg:px-16 lg:py-20">
 					<div className="max-w-lg space-y-6">
-						<p className={newLocal}>The Atelier & System</p>
+						<p className={eyebrowClassName}>The Noctura Atelier</p>
 						<h2
 							className="font-display text-3xl font-medium leading-[1.15] tracking-[-0.02em] text-foreground sm:text-[36px]"
 							style={{ textWrap: "balance" }}
 						>
-							Proportion, Sharp Geometry & Permanence
+							Architectural Tailoring &amp; Effortless Commerce
 						</h2>
 						<p className="text-[15px] leading-relaxed text-muted-foreground">
-							Every garment and interface surface follows the same architectural
-							discipline: pure monochrome contrast, zero border-radius geometry,
-							generous gallery whitespace, and unhurried micro-interactions that
-							step aside so the form speaks first.
+							Noctura pairs enduring wardrobe essentials—crafted from
+							RWS-certified virgin wool, heavy ribbed cashmere, organic cotton
+							poplin, and natural horn hardware—with a seamless online shopping
+							experience featuring live stock accuracy, transparent shipping
+							rates, protected Midtrans checkout, and end-to-end order tracking.
 						</p>
 
 						<div className="grid grid-cols-3 gap-6 border-y border-border py-5">
 							<div>
 								<p className="font-mono text-lg font-medium tabular-nums text-foreground">
-									0px
-								</p>
-								<p className="mt-1 text-xs text-muted-foreground">
-									Border Radius
-								</p>
-							</div>
-							<div>
-								<p className="font-mono text-lg font-medium tabular-nums text-foreground">
-									340ms
-								</p>
-								<p className="mt-1 text-xs text-muted-foreground">
-									Dropdown Fade
-								</p>
-							</div>
-							<div>
-								<p className="font-mono text-lg font-medium tabular-nums text-foreground">
 									100%
 								</p>
 								<p className="mt-1 text-xs text-muted-foreground">
-									HSL Tokenized
+									Natural &amp; RWS Fabrics
+								</p>
+							</div>
+							<div>
+								<p className="font-mono text-lg font-medium tabular-nums text-foreground">
+									Live
+								</p>
+								<p className="mt-1 text-xs text-muted-foreground">
+									Stock &amp; Courier Quotes
+								</p>
+							</div>
+							<div>
+								<p className="font-mono text-lg font-medium tabular-nums text-foreground">
+									7-Day
+								</p>
+								<p className="mt-1 text-xs text-muted-foreground">
+									Returns &amp; AWB Tracking
 								</p>
 							</div>
 						</div>

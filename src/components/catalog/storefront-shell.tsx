@@ -396,7 +396,7 @@ export function StorefrontShell({
 					</div>
 
 					<div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-						<p>© 2026 NOCTURA · Architectural Fashion Storefront</p>
+						<p>© 2026 NOCTURA · Fashion E-Commerce Platform</p>
 						<p className="font-mono uppercase tracking-wider">
 							Currency: IDR (Rp)
 						</p>
