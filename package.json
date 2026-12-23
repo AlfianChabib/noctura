@@ -55,7 +55,7 @@
     "cn": "^0.5.2",
     "drizzle-orm": "^1.0.0-rc.6",
     "framer-motion": "^14.14.0",
-    "hono": "^4.13.21",
+    "hono": "^4.13.28",
     "lucide-react": "^1.79.0",
     "nuqs": "^2.10.3",
     "pg": "^8.23.1",
@@ -72,7 +72,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
-    "@cloudflare/vite-plugin": "^1.70.1",
+    "@cloudflare/vite-plugin": "^1.72.3",
     "@hono/cli": "^1.0.0-rc.9",
     "@react-email/ui": "^6.11.18",
     "@rolldown/plugin-babel": "^0.3.1",
@@ -89,7 +89,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.175.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
